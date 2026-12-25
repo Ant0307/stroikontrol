@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123c63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Стройконтроль ИЖС — чек-листы и замечания</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f2f5f9;color:#1d2733}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;background:#123c63;color:#fff;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px}
+.topbtns button,.btn{background:#fff;color:#123c63;border:1px solid #c7d2df;border-radius:6px;padding:5px 10px;font-size:13px;cursor:pointer}
+.topbtns button:hover,.btn:hover{background:#e8f0fa}
+.btn-acc{background:#0f62d9;color:#fff;border-color:#0f62d9}
+.btn-acc:hover{background:#0b4fb0}
+.btn-danger{color:#c92a2a;border-color:#e5b4b4}
+.btn-danger:hover{background:#fdeeee}
+.layout{display:flex;min-height:calc(100vh - 54px)}
+.sidebar{width:270px;background:#fff;border-right:1px solid #e3e8ef;padding:14px;flex-shrink:0}
+.main{flex:1;padding:16px 20px;max-width:940px}
+h1{font-size:19px;margin:0 0 6px}
+h2{font-size:17px;margin:18px 0 8px}
+h3{font-size:14px;margin:14px 0 6px}
+.mut{color:#64748b;font-size:12.5px}
+.card{background:#fff;border:1px solid #e3e8ef;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.objrow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.objrow:hover{background:#eef4fb}
+.objrow.active{background:#e3edfb;font-weight:600}
+.objrow .del{margin-left:auto;color:#c92a2a;opacity:.55;cursor:pointer;font-weight:700}
+.objrow .del:hover{opacity:1}
+.sidebar label{display:block;font-size:12px;color:#64748b;margin:8px 0 2px}
+.sidebar input,.filters select,.item input,.item select,.item textarea,.modal input,.modal select{border:1px solid #c7d2df;border-radius:6px;padding:5px 8px;font-size:13px;width:100%;font-family:inherit}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;flex-wrap:wrap}
+.tab{border:1px solid #c7d2df;background:#fff;border-radius:18px;padding:5px 13px;cursor:pointer;white-space:nowrap;font-size:13px}
+.tab.active{background:#123c63;color:#fff;border-color:#123c63}
+.tab .cnt{opacity:.75;font-size:12px}
+.item{background:#fff;border:1px solid #e3e8ef;border-radius:10px;padding:12px 14px;margin-bottom:10px;page-break-inside:avoid}
+.item-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.item-head .num{color:#64748b;min-width:24px}
+.item-head .ttl{font-weight:600;flex:1}
+.badge{font-size:11px;border-radius:9px;padding:2px 8px;white-space:nowrap}
+.b-ok{background:#e2f4e8;color:#0d8a3f}
+.b-viol{background:#fdeaea;color:#c92a2a}
+.b-none{background:#eef1f5;color:#64748b}
+.b-open{background:#fdf1df;color:#b7791f}
+.kv{margin-top:5px;font-size:13px}
+.kv b{color:#123c63;font-weight:600}
+.controls{display:flex;gap:10px;align-items:center;margin-top:9px;flex-wrap:wrap}
+.controls select{width:auto;min-width:170px}
+.jrn{display:flex;align-items:center;gap:6px}
+.jrn input[type=checkbox]{width:auto}
+.jrn input[type=text]{width:90px}
+.note{width:100%;margin-top:8px;min-height:34px;resize:vertical}
+.remark{border-left:3px solid #b7791f;background:#fdfaf3;border-radius:0 8px 8px 0;padding:8px 10px;margin-top:8px;font-size:13px}
+.remark.closed{border-left-color:#0d8a3f;background:#f3faf5}
+.remark .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:3px}
+.remark .ra{color:#64748b;font-size:12px}
+.remark textarea{width:100%;margin-top:5px}
+.docline{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}
+.docline input{width:auto}
+.docline.done{color:#0d8a3f}
+.filters{display:flex;gap:8px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
+.progress{height:8px;background:#e8edf3;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.progress>div{height:100%;background:#0f62d9}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+th,td{border:1px solid #e3e8ef;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef3f9;font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(15,30,50,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal .box{background:#fff;border-radius:12px;padding:18px;max-width:420px;width:100%}
+.footer{padding:14px 20px;color:#64748b;font-size:12px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.stat{background:#fff;border:1px solid #e3e8ef;border-radius:10px;padding:12px;cursor:pointer}
+.stat:hover{border-color:#0f62d9}
+.stat .nm{font-weight:600;margin-bottom:4px}
+.formrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.item.na{opacity:.55;background:#f6f8fb}
+.badge.b-na{background:#eef1f5;color:#64748b;border:1px dashed #b6c2d0}
+.actline{display:flex;align-items:center;gap:8px;padding:8px 0 2px;font-size:13px;flex-wrap:wrap}
+.actline input[type=text]{width:110px}
+.in-num{border:1px solid #c7d2df;border-radius:6px;padding:4px 7px;font-size:12.5px}
+.matrow{display:grid;grid-template-columns:1.2fr 1.2fr 130px 1fr auto;gap:6px;align-items:center;padding:5px 0;border-bottom:1px dashed #e3e8ef}
+.matrow input{border:1px solid #c7d2df;border-radius:6px;padding:4px 7px;font-size:12.5px;width:100%;min-width:0}
+.att{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #e3e8ef;font-size:13px}
+.att .fn{flex:1;word-break:break-all}
+.nedit{display:flex;gap:6px;margin-top:4px;align-items:flex-start}
+.nedit textarea{width:100%;min-height:40px;resize:vertical}
+.pencil{background:none;border:none;cursor:pointer;color:#0f62d9;font-size:13px;padding:0 2px}
+.hdrbtns{display:inline-flex;gap:10px;align-items:center}
+.cross{color:#c92a2a;cursor:pointer;font-weight:700;opacity:.45;font-size:15px;user-select:none}
+.cross:hover{opacity:1}
+.detbtn{margin-top:8px;font-size:12.5px}
+.det{display:none;margin-top:10px;border-top:1px dashed #d6dee9;padding-top:8px}
+.det.open{display:block}
+.detsec{margin-bottom:10px}
+.detsec>div{margin-top:6px}
+.mrow{display:grid;grid-template-columns:1.2fr 1.1fr 120px 1fr auto;gap:5px;align-items:center;padding:4px 0;border-bottom:1px dashed #e3e8ef}
+.mrow input{border:1px solid #c7d2df;border-radius:6px;padding:3px 6px;font-size:12.5px;width:100%;min-width:0}
+@media print{.det{display:block!important}.detbtn,.hdrbtns{display:none!important}}
+@media (max-width:820px){.layout{flex-direction:column}.sidebar{width:auto;border-right:none;border-bottom:1px solid #e3e8ef}.main{padding:12px}}
+@media print{.topbar,.sidebar,.no-print,.footer{display:none!important}.layout{display:block}.main{max-width:none;padding:0}body{background:#fff}.item,.card{border:1px solid #bbb}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Стройконтроль ИЖС — чек-листы и замечания</div>
+  <div class="topbtns no-print">
+    <button onclick="exportJSON()">Экспорт файла</button>
+    <button onclick="document.getElementById('importFile').click()">Импорт</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON(this)">
+    <button onclick="exportCSV()">CSV-отчёт</button>
+    <button onclick="window.print()">Печать</button>
+    <button class="btn-danger" onclick="resetAll()">Очистить всё</button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar no-print" id="sidebar"></aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="footer">Записи хранятся на устройстве. При настроенном сервере отметки синхронизируются автоматически; без сервера используйте «Экспорт файла» и «Импорт» (объединение без потерь). Общий журнал работ ведётся отдельно — приложение помогает готовить записи и замечания к нему.</div>
+<script>
+"use strict";
+var SECTIONS=[
+{id:"zem",name:"Земляные работы",docs:[
+ "Акт разбивки осей в натуре (с привязкой к ориентирам)",
+ "Акт освидетельствования котлована/траншей (скрытые работы)",
+ "Лабораторный протокол уплотнения подстилающего слоя (если предусмотрено)",
+ "Исполнительная геодезическая схема",
+ "Запись в общем журнале работ"],
+items:[
+{t:"Габариты и положение котлована/траншей соответствуют проекту",how:"Рулетка, сверка с проектом и актом разбивки",norm:"Оси и габариты ±10 мм от проектных (СП 126.13330.2017 «Геодезические работы в строительстве», разбивка по проекту)"},
+{t:"Отметка дна под фундамент",how:"Нивелир или лазерный уровень по углам и в центре",norm:"Недобор 5–10 см дорабатывается вручную до проектной отметки; перебор не допускается (либо подсыпка уплотнённым песком по решению проектировщика) — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»"},
+{t:"Состояние основания: нет размокшего, промёрзшего или насыпного грунта",how:"Визуальный осмотр; при сомнении — зондирование, динамическое испытание",norm:"Основание из ненарушенного грунта; зимовка или замачивание основания требует пересогласования с проектировщиком — СП 22.13330.2016 «Основания зданий и сооружений»"},
+{t:"Крутизна откосов / вертикальность стенок",how:"Отвес, рулетка",norm:"Крутизна откосов по виду грунта и глубине; при вертикальных стенках — крепления по проекту — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»"},
+{t:"Подстилающая подушка (песок/щебень)",how:"Толщина — рулетка по слоям; плотность — плотномер или лаборатория",norm:"Толщина по проекту; послойное уплотнение слоями 10–20 см; коэффициент уплотнения не менее 0,95 (0,98 под фундаменты — по проекту) — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»"},
+{t:"Отвод поверхностных и грунтовых вод",how:"Осмотр",norm:"Скоплений воды нет; при УГВ выше подошвы — водопонижение по проекту — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»"},
+{t:"Сохранность коммуникаций и соседних построек",how:"Осмотр, сверка со схемой",norm:"Повреждений нет; при обнаружении — приостановка работ и извещение заказчика — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»; порядок оповещения — договор подряда"},
+{t:"Обратная засыпка пазух",how:"Осмотр, плотномер",norm:"Непучинистый грунт без мёрзлых комьев и мусора; послойное уплотнение, Ку не менее 0,95; сроки — после набора прочности фундаментом (по проекту) — СП 45.13330.2017 «Земляные сооружения, основания и фундаменты»"}]},
+
+{id:"fund",name:"Фундамент",docs:[
+ "Паспорта качества на бетон, цемент; сертификаты на арматуру",
+ "Акт освидетельствования арматурных работ (скрытые работы)",
+ "Журнал бетонных работ (при необходимости)",
+ "Протокол испытаний образцов бетона (если предусмотрено)",
+ "Акты скрытых работ по гидроизоляции",
+ "Исполнительная схема с отметками"],
+items:[
+{t:"Геометрия опалубки: размеры, отметки верха, вертикальность",how:"Рулетка, нивелир, отвес",norm:"Отклонение от вертикали не более 5 мм на 1 м (но не более 20 мм на всю высоту); отметки верха ±5 мм — СП 70.13330.2012 «Несущие и ограждающие конструкции» (допуски опалубки, табл. 5.12)"},
+{t:"Подготовка под фундамент (подбетонка/плёнка)",how:"Осмотр, рулетка нахлёстов",norm:"Нахлёст плёнки не менее 150 мм со стыками на скотч; толщина подбетонки по проекту — СП 70.13330.2012 «Несущие и ограждающие конструкции» (бетонная подготовка), РД производителя плёнки"},
+{t:"Армирование: диаметры, шаг, количество",how:"Рулетка, сверка с проектом или РД",norm:"По проекту; отклонение шага стержней ±10 мм — СП 70.13330.2012 «Несущие и ограждающие конструкции» (монолитные конструкции)"},
+{t:"Защитный слой бетона",how:"Измерение шаблоном или рулеткой; проверка фиксаторов",norm:"Не менее 40 мм для фундаментов в грунте — СП 63.13330.2018 «Бетонные и железобетонные конструкции» (табл. 10.1); фиксаторы заводские — кирпич и щепа не допускаются"},
+{t:"Соединения арматуры: нахлёсты, вязка, анкеровка",how:"Рулетка, осмотр",norm:"Нахлёст не менее 40 диаметров стержня (по расчёту анкеровки; для типовых решений ИЖС обычно принимается 40Ø); вязка проволокой; сварка — только по проекту — СП 63.13330.2018 «Бетонные и железобетонные конструкции»"},
+{t:"Укладка и уплотнение бетона",how:"Осмотр, паспорта смеси, контроль времени",norm:"Класс бетона по проекту; перерыв между слоями — до начала схватывания предыдущего; вибрирование без расслоения — СП 70.13330.2012 «Несущие и ограждающие конструкции» (бетонные работы)"},
+{t:"Уход за бетоном и сроки распалубки",how:"Журнал, осмотр, фиксация дат",norm:"Уход (укрытие, полив) не менее 7 суток при +20 °C; распалубка при наборе 50–70 % прочности — СП 70.13330.2012 «Несущие и ограждающие конструкции», контроль прочности — ГОСТ 18105-2018 «Бетоны. Правила контроля и оценки прочности»"},
+{t:"Бетонирование при отрицательных температурах",how:"Термометрия (термокосы), журнал",norm:"Температура бетона при наборе прочности — по ППР; замерзание свежеуложенного бетона без защитных мер — нарушение — СП 70.13330.2012 «Несущие и ограждающие конструкции» (зимнее бетонирование)"},
+{t:"Гидроизоляция фундамента",how:"Осмотр",norm:"Рулонные материалы — нахлёст не менее 100 мм; покрытие сплошное, без пузырей и отслоений — СП 71.13330.2017 «Изоляционные и отделочные покрытия»"},
+{t:"Закладные, гильзы, выводы под коммуникации",how:"Осмотр, сверка с проектом",norm:"Наличие и расположение по проекту; свободные концы заглушены и промаркированы — СП 70.13330.2012 «Несущие и ограждающие конструкции», проект"}]},
+
+{id:"sten",name:"Стены",docs:[
+ "Паспорта и сертификаты на стеновые материалы",
+ "Акт освидетельствования армирования кладки (скрытые работы)",
+ "Акт скрытых работ по утеплению (для многослойных стен)",
+ "Исполнительные схемы кладки",
+ "Запись в общем журнале работ"],
+items:[
+{t:"Геометрия кладки: вертикальность, ровность",how:"Отвес или лазерный уровень, правило 2 м",norm:"Отклонение от вертикали на этаж не более 10 мм; неровности не более 4 мм под правилом 2 м — СП 70.13330.2012 «Несущие и ограждающие конструкции» (каменные работы)"},
+{t:"Толщина и заполнение швов",how:"Визуально, стальной щуп",norm:"Кирпич: горизонтальные швы 12 ± 3 мм, заполнение полное — СП 70.13330.2012 «Несущие и ограждающие конструкции»; газобетон на клею — 2–3 мм — РД производителя (ГОСТ 31360-2007 «Блоки из ячеистого бетона»)"},
+{t:"Перевязка швов",how:"Осмотр",norm:"Перевязка по РД; смещение вертикальных швов в смежных рядах — не менее 1/4 длины кирпича или блока — СП 15.13330.2020 «Каменные и армокаменные конструкции»"},
+{t:"Армирование кладки",how:"Осмотр до укладки следующего ряда, фотофиксация",norm:"По проекту: обычно каждый 4–5 ряд кладки; первый ряд, подоконные и подпроёмные зоны газобетона — по РД производителя — СП 15.13330.2020 «Каменные и армокаменные конструкции» (армирование кладки)"},
+{t:"Армопояса и связь стен",how:"Осмотр",norm:"Армопояс непрерывный по проекту; анкеровка внутренних стен с наружными — по проекту — СП 15.13330.2020 «Каменные и армокаменные конструкции»"},
+{t:"Перемычки над проёмами",how:"Осмотр, сверка с проектом",norm:"Тип и опирание по проекту и РД производителя"},
+{t:"Утепление и изоляция многослойных стен",how:"Осмотр, рулетка",norm:"Утеплитель без щелей и зазоров; плёнки с нахлёстом 100–150 мм, стыки проклеены — СП 50.13330.2012 «Тепловая защита зданий», РД производителя плёнок"},
+{t:"Деревянные стены (если предусмотрено)",how:"Осмотр",norm:"Антисептирование сплошное; врубки по шаблону; гидроизоляция между фундаментом и окладным венцом — СП 64.13330.2017 «Деревянные конструкции»"},
+{t:"Качество стеновых материалов",how:"Паспорта; при сомнении — испытание образцов",norm:"Марка по проекту: кирпич обычно М75–М150 (ГОСТ 530-2012 «Кирпич и камень керамические»), газобетон D400–D600 (ГОСТ 31360-2007 «Блоки из ячеистого бетона»); морозостойкость по проекту"}]},
+
+{id:"krov",name:"Кровля",docs:[
+ "Паспорта и сертификаты на кровельные материалы",
+ "Акт скрытых работ по утеплению и пароизоляции",
+ "Исполнительная схема",
+ "Запись в общем журнале работ"],
+items:[
+{t:"Мауэрлат: крепление и гидроизоляция",how:"Осмотр, протяжка ключом",norm:"Крепление анкерами или шпильками по проекту; гидроизоляция между мауэрлатом и кладкой обязательна — проект, узлы по СП 64.13330.2017 «Деревянные конструкции»"},
+{t:"Стропильная система: шаг, сечения, узлы",how:"Рулетка, осмотр узлов",norm:"Сечения и шаг по проекту (обычно 600 мм); узловые крепления — болты и пластины по проекту; запилы по шаблону — СП 64.13330.2017 «Деревянные конструкции»"},
+{t:"Обрешётка/настил",how:"Рулетка",norm:"Шаг по РД производителя покрытия; под мягкую кровлю — сплошной настил ОСП или фанеры — РД производителя покрытия"},
+{t:"Пароизоляция и ветро-гидрозащита",how:"Осмотр, рулетка",norm:"Пароизоляция снизу утеплителя непрерывным контуром; мембраны с нахлёстом 100–150 мм, стыки проклеены — СП 17.13330.2017 «Кровли», РД производителя мембран"},
+{t:"Утепление кровли",how:"Рулетка, осмотр",norm:"Толщина по проекту (для средней полосы обычно 200 мм); зазоры между плитами не допускаются — СП 50.13330.2012 «Тепловая защита зданий», СП 17.13330.2017 «Кровли»"},
+{t:"Вентиляция подкровельного пространства",how:"Осмотр",norm:"Вентзазор и продухи по проекту; замкнутых полостей нет — СП 17.13330.2017 «Кровли» (вентилируемые кровли)"},
+{t:"Монтаж покрытия: крепёж, нахлёсты, примыкания",how:"Осмотр",norm:"Нахлёсты, шаг и количество крепежа по РД производителя; примыкания — с уплотнительными лентами и планками — РД производителя, СП 17.13330.2017 «Кровли»"},
+{t:"Водосточная система и снегозадержатели",how:"Осмотр, уровень",norm:"Уклон желобов не менее 2 мм/м; снегозадержатели по проекту — РД производителя водосточной системы"},
+{t:"Дымоходы и проходки через кровлю",how:"Рулетка, осмотр",norm:"Противопожарные разделки и отступы — СП 7.13130.2013 «Отопление, вентиляция и кондиционирование. Требования пожарной безопасности»"}]},
+
+{id:"otop",name:"Отопление",docs:[
+ "Проект или РД системы отопления",
+ "Паспорта на котёл, радиаторы, арматуру",
+ "Акт скрытых работ (трубопроводы в конструкции)",
+ "Акт гидравлического испытания (опрессовки)",
+ "Акт промывки системы",
+ "Акт наладки и пуска"],
+items:[
+{t:"Монтаж по проекту: трассы, диаметры, схема",how:"Сверка с проектом",norm:"Соответствие проекту — СП 60.13330.2020 «Отопление, вентиляция и кондиционирование воздуха» (отопление), проект"},
+{t:"Крепления и уклоны трубопроводов",how:"Уровень",norm:"Уклон магистралей не менее 0,002 в сторону спуска; крепления по проекту — СП 73.13330.2016 «Внутренние санитарно-технические системы»"},
+{t:"Опрессовка системы",how:"Манометр, выдержка под давлением",norm:"1,5 рабочего давления, но не менее 0,6 МПа; падение давления не более 0,02 МПа; акт испытаний обязателен — СП 73.13330.2016 «Внутренние санитарно-технические системы» (испытания систем отопления)"},
+{t:"Радиаторы: подключение, воздухоотводчики",how:"Осмотр, рулетка",norm:"Подключение по паспорту прибора; кран Маевского на каждом радиаторе; термоклапаны по проекту — паспорт радиатора, СП 60.13330.2020 «Отопление, вентиляция и кондиционирование воздуха»"},
+{t:"Котёл и обвязка",how:"Осмотр, сверка с паспортом",norm:"Предохранительный клапан, группа безопасности, расширительный бак — по паспорту и проекту — СП 60.13330.2020 «Отопление, вентиляция и кондиционирование воздуха», паспорт котла"},
+{t:"Дымоход и вентиляция",how:"Осмотр, рулетка",norm:"Сечение и высота по паспорту котла; сужений и неплотностей нет — СП 7.13130.2013 «Отопление, вентиляция и кондиционирование. Требования пожарной безопасности»"},
+{t:"Теплоизоляция трубопроводов",how:"Осмотр",norm:"В неотапливаемых зонах и в конструкциях — по проекту; повреждений изоляции нет — СП 61.13330.2012 «Тепловая изоляция оборудования и трубопроводов»"},
+{t:"Тёплый пол (если предусмотрен)",how:"Осмотр до заливки, опрессовка",norm:"Шаг и длина контуров по проекту; опрессовка до заливки и на время набора прочности стяжки — проект, РД производителя системы"},
+{t:"Автоматика и безопасность",how:"Проверка работы",norm:"Срабатывание автоматики котла, предохранительного клапана, кранов; заземление оборудования по паспорту — паспорт котла, СП 60.13330.2020 «Отопление, вентиляция и кондиционирование воздуха»"}]},
+
+{id:"vod",name:"Водопровод",docs:[
+ "Проект или РД водоснабжения",
+ "Паспорта и сертификаты на трубы и арматуру",
+ "Акт скрытых работ",
+ "Акт гидравлического испытания",
+ "Сертификаты на счётчики воды"],
+items:[
+{t:"Монтаж по проекту: трассы, диаметры, точки разбора",how:"Сверка с проектом",norm:"Соответствие проекту — СП 30.13330.2020 «Внутренний водопровод и канализация» (внутренний водопровод), СП 73.13330.2016 «Внутренние санитарно-технические системы»"},
+{t:"Гидравлическое испытание",how:"Манометр, выдержка под давлением",norm:"1,5 рабочего давления, но не менее 0,6 МПа, с фиксацией в акте — СП 73.13330.2016 «Внутренние санитарно-технические системы» (испытания систем водоснабжения)"},
+{t:"Глубина заложения наружного ввода",how:"Рулетка или геодезия",norm:"Ниже глубины промерзания или с утеплением по проекту — СП 31.13330.2021 «Водоснабжение. Наружные сети и сооружения» (глубина заложения), СП 131.13330.2020 «Строительная климатология» (нормативная глубина промерзания)"},
+{t:"Гильзы в местах прохода через стены",how:"Осмотр",norm:"Гильзы установлены; зазор заполнен негорючим эластичным материалом — СП 73.13330.2016 «Внутренние санитарно-технические системы»"},
+{t:"Запорная арматура",how:"Осмотр, пробное открытие и закрытие",norm:"Доступна для обслуживания; срабатывание плавное, без течи — СП 73.13330.2016 «Внутренние санитарно-технические системы»"},
+{t:"Горячее водоснабжение",how:"Осмотр",norm:"Материалы ГВС — по проекту (учёт температуры и изоляции) — СП 30.13330.2020 «Внутренний водопровод и канализация»"},
+{t:"Счётчики и фильтры",how:"Осмотр, паспорта",norm:"Установка по паспорту прибора; фильтр до счётчика; пломбировка — паспорт прибора, требования ресурсоснабжающей организации"},
+{t:"Водяной тёплый пол (если предусмотрен)",how:"Осмотр до заливки",norm:"Коллектор, расходомеры, смесительный узел по проекту; опрессовка до заливки стяжки — проект, РД производителя системы"}]},
+
+{id:"kan",name:"Канализация",docs:[
+ "Проект или РД канализации",
+ "Сертификаты на трубы",
+ "Акт скрытых работ (заделка стояков и трасс)",
+ "Акт испытания проливом (внутренняя сеть)",
+ "Акт испытания наружной сети (при необходимости)"],
+items:[
+{t:"Уклоны внутренней сети",how:"Уровень",norm:"Ø50 мм — 0,035 (3,5 см/м); Ø100 мм — 0,02 (2 см/м); занижение и уклон выше 0,15 не допускаются — СП 30.13330.2020 «Внутренний водопровод и канализация» (уклоны внутренней канализации)"},
+{t:"Диаметры и фитинги",how:"Осмотр",norm:"По проекту; отводы 45° и плавные отводы; прямой угол 90° без переходных фасонин не допускается — СП 30.13330.2020 «Внутренний водопровод и канализация»"},
+{t:"Гидрозатворы и ревизии",how:"Осмотр",norm:"Гидрозатвор на каждом приборе; ревизии на стояках и длинных горизонтальных участках — СП 30.13330.2020 «Внутренний водопровод и канализация»"},
+{t:"Крепления и проходы через конструкции",how:"Осмотр",norm:"Крепления по проекту; стояки в проходках — с гильзами — СП 73.13330.2016 «Внутренние санитарно-технические системы»"},
+{t:"Наружная сеть: уклон и глубина",how:"Уровень, рулетка",norm:"Уклон Ø110 — 0,02; глубина ниже промерзания или с утеплением; колодцы и люки по проекту — СП 32.13330.2018 «Канализация. Наружные сети и сооружения» (наружные сети), СП 131.13330.2020 «Строительная климатология»"},
+{t:"Выпуски и присоединение к колодцу",how:"Осмотр",norm:"Присоединение по проекту; раструбы направлены против тока воды — СП 32.13330.2018 «Канализация. Наружные сети и сооружения»"},
+{t:"Испытание проливом",how:"Пролив воды от всех приборов",norm:"Протечек нет; вода уходит без застоя — СП 73.13330.2016 «Внутренние санитарно-технические системы» (испытания проливом)"},
+{t:"Выгреб, септик или подключение к сети",how:"Осмотр, акт",norm:"По проекту; люки и крышки в наличии; герметичность по паспорту — СП 32.13330.2018 «Канализация. Наружные сети и сооружения», проект"}]},
+
+{id:"elek",name:"Электрика",docs:[
+ "Проект или РД электрики (однолинейная схема)",
+ "Сертификаты на кабель, автоматы, УЗО",
+ "Акт скрытых работ по штробам и закладке кабеля",
+ "Протокол измерения сопротивления изоляции",
+ "Протокол проверки УЗО и заземления",
+ "Акт допуска/присоединения (сетевая организация)"],
+items:[
+{t:"Соответствие монтажа схеме",how:"Сверка с проектом",norm:"Группы, номиналы автоматов и УЗО по проекту — проект, СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"},
+{t:"Сечение и марка кабеля",how:"Измерение, маркировка",norm:"Розетки 3×2,5 мм² Cu (16 А); освещение 3×1,5 мм² (10 А); плита — по паспорту (обычно 6 мм², 32 А) — ПУЭ, 7-е изд. (таблицы допустимых токов), СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"},
+{t:"УЗО и дифавтоматы",how:"Осмотр, кнопка TEST",norm:"Ток утечки 30 мА для розеток и мокрых зон; срабатывание при нажатии TEST — ПУЭ, 7-е изд. (п. 7.1.71–7.1.79), СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"},
+{t:"Заземление",how:"Осмотр, измерение",norm:"Система TN-C-S; сопротивление повторного заземления не более 30 Ом (протокол измерения) — ПУЭ, 7-е изд. (гл. 1.7), СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"},
+{t:"Прокладка кабеля",how:"Осмотр до заделки штроб",norm:"В гофре или трубе по проекту; повороты без натяга; соединения — только в коробках — СП 76.13330.2016 «Электротехнические устройства», ПУЭ, 7-е изд. (гл. 2.1)"},
+{t:"Распаячные коробки",how:"Осмотр",norm:"Доступ после отделки (люки); соединения клеммами или пайкой по проекту — ПУЭ, 7-е изд. (гл. 2.1), СП 76.13330.2016 «Электротехнические устройства»"},
+{t:"Щит учёта и защиты",how:"Осмотр, маркировка",norm:"Маркировка групп; свободный запас не менее 20 %; селективность по проекту — СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"},
+{t:"Молниезащита и система уравнивания потенциалов",how:"Осмотр, протокол",norm:"По проекту — СО 153-34.21.122-2003 «Инструкция по устройству молниезащиты зданий», ПУЭ, 7-е изд. (гл. 7.1)"},
+{t:"Протоколы измерений",how:"Проверка документов",norm:"Сопротивление изоляции не менее 0,5 МОм; протокол подписан электролабораторией — ПУЭ, 7-е изд."},
+{t:"Ввод и учёт",how:"Осмотр, акт",norm:"Ввод СИП или кабелем по проекту; счётчик опломбирован; акт присоединения получен — технические условия сетевой организации, СП 256.1325800.2016 «Электроустановки жилых и общественных зданий»"}]},
+
+{id:"otdel",name:"Внутренняя отделка",docs:[
+ "Проект отделки (если есть)",
+ "Сертификаты на смеси и покрытия",
+ "Акт скрытых работ (гидроизоляция санузлов, стяжка с тёплым полом)",
+ "Протокол испытания стяжки (при необходимости)",
+ "Запись в общем журнале работ"],
+items:[
+{t:"ПОЛЫ. Стяжка: ровность",how:"Правило 2 м",norm:"Просветы под правилом: под покрытие на клею — 2 мм, под остальные покрытия — 4 мм — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (стяжки)"},
+{t:"ПОЛЫ. Прочность и влажность стяжки",how:"Лаборатория или влагомер",norm:"Прочность не менее 15 МПа (по проекту); влажность цементной стяжки не более 4 % перед укладкой паркета или линолеума — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (полы)"},
+{t:"ПОЛЫ. Уклон в мокрых зонах",how:"Уровень",norm:"Уклон к трапу 1–2 %; трапы и примыкания по проекту — СП 71.13330.2017 «Изоляционные и отделочные покрытия», проект"},
+{t:"ПОЛЫ. Гидроизоляция санузлов",how:"Осмотр до облицовки, фотофиксация",norm:"Сплошность с заведением на стены по проекту (обычно не менее 200 мм); акт скрытых работ — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (гидроизоляция полов), СП 29.13330.2011 «Полы»"},
+{t:"ПОЛЫ. Чистовое покрытие",how:"Осмотр, правило",norm:"Крепление и клей по РД; зазор у стен 8–10 мм для ламината и паркета, закрыт плинтусом — РД производителя покрытия, СП 71.13330.2017 «Изоляционные и отделочные покрытия»"},
+{t:"СТЕНЫ. Штукатурка",how:"Правило 2 м, отвес",norm:"Просветы под правилом 2 м: простая — до 5 мм, улучшенная — до 3 мм, высококачественная — до 2 мм — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (штукатурки)"},
+{t:"СТЕНЫ. Гипсокартон",how:"Осмотр, рулетка",norm:"Шаг саморезов 150–250 мм; швы армированы лентой; зазоры от пола и потолка по РД — РД производителя ГКЛ, СП 71.13330.2017 «Изоляционные и отделочные покрытия»"},
+{t:"СТЕНЫ. Облицовка плиткой",how:"Осмотр, уровень, простукивание",norm:"Швы ровные; пустоты под плиткой не допускаются; затирка сплошная — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (облицовка)"},
+{t:"СТЕНЫ. Покраска и обои",how:"Осмотр при боковом свете",norm:"Просветы, наплывы и полосы при боковом освещении не видны; цвет по проекту — СП 71.13330.2017 «Изоляционные и отделочные покрытия» (окраска, оклейка)"},
+{t:"ПОТОЛКИ. Штукатурка/гипсокартон",how:"Правило 2 м",norm:"Ровность по проекту и РД; стыки ГКЛ зашпаклёваны с лентой — СП 71.13330.2017 «Изоляционные и отделочные покрытия», РД производителя ГКЛ"},
+{t:"ПОТОЛКИ. Натяжной (если предусмотрен)",how:"Осмотр",norm:"Примыкания с багетом или маскировочной лентой; полотно без заломов; светильники с термокольцами — РД производителя натяжных потолков"},
+{t:"ПОТОЛКИ. Примыкания и плинтусы",how:"Осмотр",norm:"Щелей нет; плинтус закреплён по проекту — СП 71.13330.2017 «Изоляционные и отделочные покрытия», проект"}]}
+];
+
+var KEY="sk_izhs_v1";
+var state={objects:[],active:null,data:{},custom:{}};
+var ui={tab:null,filter:"all",showAdd:false,editId:null,remarkOpen:null,normEdit:null,detail:null};
+
+function load(){try{var raw=localStorage.getItem(KEY);if(raw){var s=JSON.parse(raw);if(s&&s.objects)state=s;}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}queuePush();}
+function obj(){for(var i=0;i<state.objects.length;i++){if(state.objects[i].id===state.active)return state.objects[i];}return null;}
+function od(){var o=obj();if(!o)return null;if(!state.data[o.id])state.data[o.id]={checks:{},remarks:[],materials:{},files:[]};var d=state.data[o.id];if(!d.materials)d.materials={};if(!d.files)d.files=[];return d;}
+function ensureC(key){var d=od();if(!d.checks[key])d.checks[key]={status:"",journal:false,jnum:"",note:""};return d.checks[key];}
+function getC(key){var d=state.data[state.active];if(d&&d.checks&&d.checks[key])return d.checks[key];return {status:"",journal:false,jnum:"",note:""};}
+function secKey(secId,idx){return secId+":"+idx;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
+function today(){var d=new Date();return d.toISOString().slice(0,10);}
+
+/* ---------- sidebar ---------- */
+function renderSidebar(){
+ var h="";
+ h+='<div style="font-weight:700;margin-bottom:8px">Объекты</div>';
+ for(var i=0;i<state.objects.length;i++){
+  var o=state.objects[i];
+  h+='<div class="objrow'+(o.id===state.active?" active":"")+'" onclick="selectObject(\''+o.id+'\')"><span>'+esc(o.name||"Без названия")+'</span><span class="del" onclick="event.stopPropagation();delObject(\''+o.id+'\')" title="Удалить объект">×</span></div>';
+ }
+ h+='<button class="btn" style="width:100%;margin-top:6px" onclick="showAddForm()">+ Добавить объект</button>';
+ if(ui.showAdd||ui.editId){
+  var eo=null;
+  if(ui.editId){for(var j=0;j<state.objects.length;j++){if(state.objects[j].id===ui.editId)eo=state.objects[j];}}
+  h+='<div class="card" style="margin-top:10px;padding:10px">';
+  h+='<label>Название (адрес) *</label><input id="f_name" value="'+esc(eo?eo.name:"")+'">';
+  h+='<label>Заказчик</label><input id="f_cust" value="'+esc(eo?eo.cust:"")+'">';
+  h+='<label>Договор</label><input id="f_contract" value="'+esc(eo?eo.contract:"")+'">';
+  h+='<div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-acc" style="flex:1" onclick="saveObject()">'+(eo?"Сохранить":"Добавить")+'</button><button class="btn" onclick="cancelForm()">Отмена</button></div></div>';
+ }
+ if(state.active){
+  h+='<div style="font-weight:700;margin:16px 0 8px">Разделы</div>';
+  var d=od();
+  for(var k=0;k<SECTIONS.length;k++){
+   var sec=SECTIONS[k],viol=0,done=0,excl=0;
+   var itms=itemsFor(sec);
+   for(var n=0;n<itms.length;n++){
+    var c=d.checks[itemKey(sec,n)];
+    if(c){if(c.status==="viol")viol++;if(c.status==="ok")done++;if(c.status==="na")excl++;}
+   }
+   var active=itms.length-excl;
+   h+='<div class="objrow'+(ui.tab===sec.id?" active":"")+'" onclick="setTab(\''+sec.id+'\')"><span>'+esc(sec.name)+'</span><span class="del" style="color:#64748b;opacity:1">'+(viol>0?'<span style="color:#c92a2a">!'+viol+'</span> ':'')+done+"/"+active+'</span></div>';
+  }
+  var openR=0;for(var r=0;r<d.remarks.length;r++){if(d.remarks[r].status==="open")openR++;}
+  h+='<div class="objrow'+(ui.tab==="rems"?" active":"")+'" onclick="setTab(\'rems\')"><span>Реестр замечаний</span><span class="del" style="color:#64748b;opacity:1">'+(openR>0?'<span style="color:#b7791f">'+openR+' откр.</span>':d.remarks.length)+'</span></div>';
+ }
+ h+=syncBlockHTML();
+document.getElementById("sidebar").innerHTML=h;
+}
+
+/* ---------- main ---------- */
+function renderMain(){
+ var m=document.getElementById("main");
+ var o=obj();
+ if(!o){m.innerHTML='<div class="card"><h1>Чек-листы строительного контроля ИЖС</h1><p class="mut">Сначала добавьте объект в левом меню: адрес, заказчик и номер договора. Затем откройте нужный раздел — земляные работы, фундамент, стены и так далее — и работайте с типовым чек-листом по каждому пункту.</p></div>';renderSidebar();return;}
+ if(!ui.tab)ui.tab="over";
+ var d=od();
+ var h="";
+ h+='<div class="card"><h1 style="margin-bottom:2px">'+esc(o.name)+'</h1><div class="mut">'+(o.cust?"Заказчик: "+esc(o.cust)+". ":"")+(o.contract?"Договор: "+esc(o.contract)+". ":"")+'<button class="btn" style="padding:2px 8px;margin-left:4px" onclick="editObject(\''+o.id+'\')">Изменить</button></div></div>';
+ h+='<nav class="tabs no-print"><button class="tab'+(ui.tab==="over"?" active":"")+'" onclick="setTab(\'over\')">Сводка</button>';
+ for(var k=0;k<SECTIONS.length;k++){
+  h+='<button class="tab'+(ui.tab===SECTIONS[k].id?" active":"")+'" onclick="setTab(\''+SECTIONS[k].id+'\')">'+esc(SECTIONS[k].name)+'</button>';
+ }
+ h+='<button class="tab'+(ui.tab==="rems"?" active":"")+'" onclick="setTab(\'rems\')">Замечания</button></nav>';
+ if(ui.tab==="over")h+=dashboardHTML();
+ else if(ui.tab==="rems")h+=registryHTML();
+ else{var sec=null;for(var q=0;q<SECTIONS.length;q++){if(SECTIONS[q].id===ui.tab)sec=SECTIONS[q];}h+=sectionHTML(sec);}
+ m.innerHTML=h;
+}
+
+function customFor(secId){if(!state.custom)state.custom={};return state.custom[secId]||[];}
+function itemsFor(sec){return sec.items.concat(customFor(sec.id));}
+function isCustomIdx(sec,idx){return idx>=sec.items.length;}
+function itemAt(sec,idx){return isCustomIdx(sec,idx)?customFor(sec.id)[idx-sec.items.length]:sec.items[idx];}
+function itemKey(sec,idx){return isCustomIdx(sec,idx)?sec.id+":c"+itemAt(sec,idx).id:sec.id+":"+idx;}
+function findSecById(id){for(var k=0;k<SECTIONS.length;k++)if(SECTIONS[k].id===id)return SECTIONS[k];return null;}
+function statFor(sec){
+ var d=od(),ok=0,viol=0,open=0,excl=0;
+ var items=itemsFor(sec);
+ for(var i=0;i<items.length;i++){
+  var c=d.checks[itemKey(sec,i)];
+  if(c){if(c.status==="ok")ok++;else if(c.status==="viol")viol++;else if(c.status==="na")excl++;}
+ }
+ for(var r=0;r<d.remarks.length;r++){if(d.remarks[r].sec===sec.id&&d.remarks[r].status==="open")open++;}
+ return {ok:ok,viol:viol,open:open,excl:excl,active:items.length-excl};
+}
+
+function dashboardHTML(){
+ var o=obj(),h='<div class="card"><h2 style="margin-top:0">Сводка по объекту</h2><div class="statgrid">';
+ for(var k=0;k<SECTIONS.length;k++){
+  var sec=SECTIONS[k],st=statFor(sec);
+  var pct=st.active?Math.round(100*st.ok/st.active):100;
+  h+='<div class="stat" onclick="setTab(\''+sec.id+'\')"><div class="nm">'+esc(sec.name)+'</div>';
+  h+='<div class="progress"><div style="width:'+pct+'%"></div></div>';
+  h+='<div class="mut">Проверено '+st.ok+' из '+st.active;
+  if(st.excl>0)h+=' · исключено: '+st.excl;
+  if(st.viol>0)h+=' · <span style="color:#c92a2a">нарушений: '+st.viol+'</span>';
+  if(st.open>0)h+=' · <span style="color:#b7791f">замечаний открыто: '+st.open+'</span>';
+  h+='</div></div>';
+ }
+ var d=od(),allOpen=0;for(var r=0;r<d.remarks.length;r++){if(d.remarks[r].status==="open")allOpen++;}
+ h+='</div>';
+ if(allOpen>0){
+  h+='<div class="card"><b>Открытых замечаний: '+allOpen+'</b> <button class="btn" style="margin-left:8px" onclick="setTab(\'rems\')">Открыть реестр</button></div>';
+ }
+ return h;
+}
+
+function sectionHTML(sec){
+ var o=obj();var d=od(),st=statFor(sec);
+ var h='<div class="card"><h2 style="margin-top:0">'+esc(sec.name)+' — чек-лист</h2>';
+ h+='<div class="mut">Проверено '+st.ok+' из '+st.active+(st.viol?', нарушений: '+st.viol:'')+(st.excl?', исключено: '+st.excl:'')+'</div>';
+ h+='<h3>Документы по виду работ</h3>';
+ for(var i=0;i<sec.docs.length;i++){
+  var key="doc:"+sec.id+":"+i;var c=getC(key);
+  h+='<div class="docline'+(c.status==="ok"?" done":"")+'"><input type="checkbox" '+(c.status==="ok"?"checked":"")+' onchange="setDoc(\''+key+'\',this.checked)"><span>'+esc(sec.docs[i])+'</span></div>';
+ }
+ h+='</div>';
+ h+='<div class="filters no-print"><span class="mut">Показать:</span>';
+ h+='<button class="tab'+(ui.filter==="all"?" active":"")+'" onclick="setFilter(\'all\')">Все пункты</button>';
+ h+='<button class="tab'+(ui.filter==="viol"?" active":"")+'" onclick="setFilter(\'viol\')">Только нарушения</button>';
+ h+='<button class="tab'+(ui.filter==="rem"?" active":"")+'" onclick="setFilter(\'rem\')">С открытыми замечаниями</button>';
+ h+='<button class="tab'+(ui.filter==="na"?" active":"")+'" onclick="setFilter(\'na\'">Исключённые ('+st.excl+')</button></div>';
+ h+='<div class="no-print" style="margin:8px 0"><button class="btn btn-acc" onclick="addCustomItem(\''+sec.id+'\'">+ Вид работ</button> <span class="mut">добавьте свои работы — они появятся в конце раздела во всех объектах</span></div>';
+ var items=itemsFor(sec);
+ for(var n=0;n<items.length;n++){
+  var ic=getC(itemKey(sec,n));
+  if(ui.filter==="na"){if(ic.status!=="na")continue;}
+  else{
+   if(ic.status==="na")continue;
+   if(ui.filter==="viol"&&ic.status!=="viol")continue;
+   if(ui.filter==="rem"&&!hasOpenRem(sec,n))continue;
+  }
+  h+=itemHTML(sec,n);
+ }
+ return h;
+}
+
+function hasOpenRem(sec,n){
+ var key=itemKey(sec,n),d=od();
+ for(var r=0;r<d.remarks.length;r++){var rem=d.remarks[r];if(rem.key?rem.key===key:(rem.sec===sec.id&&rem.idx===n))if(rem.status==="open")return true;}
+ return false;
+}
+
+function itemHTML(sec,idx){
+ var it=itemAt(sec,idx);var cust=isCustomIdx(sec,idx);var ridx=cust?("c"+it.id):idx;var c=getC(itemKey(sec,idx));
+ var o=obj();var key=itemKey(sec,idx);
+ var badge='<span class="badge b-none">не проверено</span>';
+ if(c.status==="ok")badge='<span class="badge b-ok">соответствует</span>';
+ if(c.status==="viol")badge='<span class="badge b-viol">нарушение</span>';
+ if(c.status==="na")badge='<span class="badge b-na">исключено — не выполняется</span>';
+ var h='<div class="item'+(c.status==="na"?" na":"")+'">';
+ h+='<div class="item-head"><span class="num">'+(idx+1)+'.</span><span class="ttl">'+esc(it.t)+'</span>'+badge;
+ h+='<span class="hdrbtns no-print">';
+ if(cust)h+='<span class="pencil" title="Редактировать вид работ" onclick="toggleNormEdit(\''+key+'\')">✎</span><span class="cross" title="Удалить вид работ из чек-листа" onclick="delCustomItem(\''+sec.id+'\',\''+it.id+'\')">×</span> ';
+ h+='<span class="cross" title="Исключить пункт: работы на объекте не выполняются" onclick="setItemStatus(\''+key+'\',\'na\')">×</span></span></div>';
+ h+='<div class="kv"><b>Как проверять:</b> '+esc(it.how)+'</div>';
+ var nkey=itemKey(sec,idx);var normTxt=c.normEdit||it.norm;
+ h+='<div class="kv"><b>Допуск / норматив:</b> '+esc(normTxt);
+ if(c.normEdit)h+=' <span class="mut">(изменено — <span class="pencil" onclick="resetNorm(\''+nkey+'\')">вернуть типовой</span>)</span>';
+ h+=' <span class="pencil no-print" title="Изменить допуск для этого объекта" onclick="toggleNormEdit(\''+nkey+'\')">✎</span></div>';
+ if(ui.normEdit===nkey){
+  if(cust){
+   h+='<div class="nedit no-print"><label class="mut">Что проверить (название)</label><textarea id="ce_t_'+nkey+'">'+esc(it.t)+'</textarea><label class="mut">Как проверять</label><textarea id="ce_h_'+nkey+'">'+esc(it.how||"")+'</textarea><label class="mut">Допуск / норматив</label><textarea id="ce_n_'+nkey+'">'+esc(it.norm||"")+'</textarea><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-acc" onclick="saveCustomItem(\''+sec.id+'\',\''+it.id+'\')">Сохранить</button><button class="btn" onclick="toggleNormEdit(null)">Отмена</button></div></div>';
+  }else{
+   h+='<div class="nedit no-print"><textarea id="norm_ta_'+nkey+'" placeholder="Допуск / норматив для этого объекта">'+esc(c.normEdit||it.norm)+'</textarea><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-acc" onclick="saveNorm(\''+nkey+'\')">Сохранить</button><button class="btn" onclick="toggleNormEdit(null)">Отмена</button></div></div>';
+  }
+ }
+ var key=itemKey(sec,idx);
+ h+='<div class="controls no-print">';
+ h+='<select onchange="setCheck(\''+key+'\',this.value)"><option value=""'+(c.status===""?" selected":"")+'>— не проверено</option><option value="ok"'+(c.status==="ok"?" selected":"")+'>Соответствует</option><option value="viol"'+(c.status==="viol"?" selected":"")+'>Нарушение выявлено</option><option value="na"'+(c.status==="na"?" selected":"")+'>Исключено (не выполняется)</option></select>';
+ h+='<label class="jrn"><input type="checkbox" '+(c.journal?"checked":"")+' onchange="setJournal(\''+key+'\',this.checked)"> Запись в журнале</label>';
+ if(c.journal)h+='<input type="text" placeholder="№ записи" value="'+esc(c.jnum)+'" oninput="setJnum(\''+key+'\',this.value)">';
+ h+='<button class="btn" onclick="toggleRemarkForm(\''+sec.id+'\','+idx+')">+ Замечание</button>';
+ if(c.status==="na")h+='<button class="btn" onclick="setItemStatus(\''+key+'\',\'\')">Вернуть в чек-лист</button>';
+ h+='</div>';
+ if(c.note)h+='<div class="kv"><b>Комментарий:</b> '+esc(c.note)+'</div>';
+ h+='<textarea class="note no-print" placeholder="Комментарий (условия, кто присутствовал, что решил)" oninput="setNote(\''+key+'\',this.value)">'+esc(c.note)+'</textarea>';
+ var d=od();
+ for(var r=0;r<d.remarks.length;r++){
+  var rem=d.remarks[r];
+  if(rem.key?rem.key===key:(rem.sec===sec.id&&rem.idx===idx)){
+   h+='<div class="remark'+(rem.status==="closed"?" closed":"")+'"><div class="rh"><b>'+(rem.status==="closed"?"Устранено":"Замечание")+'</b><span class="ra">выявлено '+esc(rem.date)+(rem.deadline?", срок до "+esc(rem.deadline):"")+(rem.status==="closed"?", устранено "+esc(rem.closed):"")+'</span>';
+   if(rem.status==="open")h+='<button class="btn" style="padding:2px 8px" onclick="closeRemark(\''+rem.id+'\')">Устранено</button>';
+   h+='<button class="btn btn-danger" style="padding:2px 8px" onclick="delRemark(\''+rem.id+'\')">×</button></div>';
+   h+='<div>'+esc(rem.text)+'</div>';
+   if(rem.status==="closed"&&rem.res)h+='<div class="mut">Как устранено: '+esc(rem.res)+'</div>';
+   h+='</div>';
+  }
+ }
+ if(ui.remarkOpen===sec.id+":"+ridx){
+  h+='<div class="remark no-print" style="border-left-color:#0f62d9;background:#f0f6fd">';
+  h+='<b>Новое замечание</b>';
+  h+='<textarea id="rem_text_'+key+'" placeholder="Описание нарушения и что требуется сделать"></textarea>';
+  h+='<div class="formrow" style="margin-top:6px"><div><label class="mut">Срок устранения</label><input type="date" id="rem_dl_'+key+'" value="'+today()+'"></div></div>';
+  h+='<div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-acc" onclick="addRemark(\''+sec.id+'\',\''+key+'\')">Сохранить замечание</button><button class="btn" onclick="toggleRemarkForm(null)">Отмена</button></div>';
+  h+='</div>';
+ }
+ h+=detailHTML(sec,idx,o,c);
+ h+='</div>';
+ return h;
+}
+
+function detailHTML(sec,idx,o,c){
+ var key=itemKey(sec,idx);
+ var farr=(state.data[o.id].files||[]).filter(function(x){return x.key===key;});
+ var mats=c.mats||[];
+ var parts=[c.actDone?"акт ✓":"акт —"];
+ if(mats.length)parts.push("материалов: "+mats.length);
+ if(farr.length)parts.push("файлов: "+farr.length);
+ var h='<button class="btn detbtn no-print" onclick="toggleDetail(\''+key+'\')">Дополнительно (акт, материалы, файлы) <span class="mut">'+parts.join(" · ")+'</span></button>';
+ h+='<div class="det'+(ui.detail===key?" open":"")+'">';
+ h+='<div class="detsec"><b>Акт освидетельствования скрытых работ</b><div class="actline"><label class="jrn"><input type="checkbox" '+(c.actDone?"checked":"")+' onchange="setItemAct(\''+key+'\',this.checked)"> составлен</label><input class="in-num" style="width:110px" placeholder="№ акта" value="'+esc(c.actNum||"")+'" oninput="setItemActNum(\''+key+'\',this.value)"><input class="in-num" style="width:140px" type="date" value="'+esc(c.actDate||"")+'" onchange="setItemActDate(\''+key+'\',this.value)"></div></div>';
+ h+='<div class="detsec"><b>Материалы и сертификаты</b> <span class="mut">— паспорта качества, сертификаты, декларации по этому виду работ</span>';
+ for(var mi=0;mi<mats.length;mi++){var mm=mats[mi];
+  h+='<div class="mrow"><input value="'+esc(mm.name)+'" title="Материал" oninput="setMatField(\''+key+'\',\''+mm.id+'\',\'name\',this.value)">';
+  h+='<input value="'+esc(mm.num)+'" placeholder="№ сертификата/паспорта" oninput="setMatField(\''+key+'\',\''+mm.id+'\',\'num\',this.value)">';
+  h+='<input type="date" value="'+esc(mm.date||"")+'" onchange="setMatField(\''+key+'\',\''+mm.id+'\',\'date\',this.value)">';
+  h+='<input value="'+esc(mm.issuer||"")+'" placeholder="Кем выдан" oninput="setMatField(\''+key+'\',\''+mm.id+'\',\'issuer\',this.value)">';
+  h+='<button class="btn btn-danger" style="padding:2px 8px" onclick="delMat(\''+key+'\',\''+mm.id+'\')">×</button></div>';
+ }
+ if(!mats.length)h+='<div class="mut">Материалов не отмечено.</div>';
+ h+='<div class="mrow no-print" style="border-bottom:none"><input id="mat_name_'+key+'" placeholder="Материал"><input id="mat_num_'+key+'" placeholder="№ сертификата/паспорта"><span></span><span></span><button class="btn btn-acc" style="padding:3px 8px;white-space:nowrap" onclick="addMat(\''+key+'\')">Добавить</button></div>';
+ h+='</div>';
+ h+='<div class="detsec"><b>Файлы</b> <span class="mut">— фото работ, сканы актов и сертификатов по этому пункту</span>';
+ h+='<div class="no-print" style="margin:6px 0"><input type="file" multiple id="att_in_'+key+'" style="display:none" onchange="addFiles(\''+o.id+'\',\''+key+'\',this)"><button class="btn" onclick="document.getElementById(\'att_in_'+key+'\').click()">+ Прикрепить файлы</button></div>';
+ if(!farr.length)h+='<div class="mut">Файлов пока нет.</div>';
+ for(var fi=0;fi<farr.length;fi++){
+  var ff=farr[fi];
+  h+='<div class="att"><span class="fn">'+escA(ff.name)+'</span><span class="mut">'+(ff.size>1048576?(ff.size/1048576).toFixed(1)+' МБ':Math.max(1,Math.round(ff.size/1024))+' КБ')+'</span><button class="btn" style="padding:2px 8px" onclick="openAtt(\''+ff.id+'\')">Открыть/сохранить</button><button class="btn btn-danger" style="padding:2px 8px" onclick="delAtt(\''+ff.id+'\')">×</button></div>';
+ }
+ h+='</div>';
+ h+='</div>';
+ return h;
+}
+
+function registryHTML(){
+ var d=od(),o=obj();
+ var h='<div class="card"><h2 style="margin-top:0">Реестр замечаний — '+esc(o.name)+'</h2>';
+ if(d.remarks.length===0){h+='<p class="mut">Замечаний нет. Замечания добавляются кнопкой «+ Замечание» в любом пункте чек-листа.</p></div>';return h;}
+ h+='<table><tr><th>Раздел / пункт</th><th>Замечание</th><th>Выявлено</th><th>Срок</th><th>Статус</th><th>Устранено</th><th></th></tr>';
+ var arr=d.remarks.slice().sort(function(a,b){if(a.status!==b.status)return a.status==="open"?-1:1;return a.date<b.date?1:-1;});
+ for(var i=0;i<arr.length;i++){
+  var rem=arr[i];var secName="",itemTitle="";
+  secName=(findSecById(rem.sec)||{}).name||"";itemTitle=itemTitleFor(rem);
+  h+='<tr><td>'+esc(secName)+'<br><span class="mut">'+esc(itemTitle)+'</span></td><td>'+esc(rem.text)+'</td><td>'+esc(rem.date)+'</td><td>'+(rem.deadline?esc(rem.deadline):"—")+'</td>';
+  h+='<td>'+(rem.status==="open"?'<span class="badge b-open">открыто</span>':'<span class="badge b-ok">устранено</span>')+'</td>';
+  h+='<td>'+(rem.closed?esc(rem.closed):"—")+'</td><td class="no-print">';
+  if(rem.status==="open")h+='<button class="btn" style="padding:2px 8px" onclick="closeRemark(\''+rem.id+'\')">Устранено</button>';
+  h+='<button class="btn btn-danger" style="padding:2px 8px" onclick="delRemark(\''+rem.id+'\')">×</button></td></tr>';
+ }
+ h+='</table></div>';
+ return h;
+}
+
+/* ---------- свои виды работ ---------- */
+function addCustomItem(secId){
+ var name=prompt("Новый вид работ — что проверить (название пункта):","");
+ if(!name)return;name=name.trim();if(!name)return;
+ if(!state.custom)state.custom={};
+ if(!state.custom[secId])state.custom[secId]=[];
+ state.custom[secId].push({id:"w"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:name,how:"",norm:"",tm:Date.now()});
+ save();renderMain();
+}
+function delCustomItem(secId,id){
+ if(!confirm("Удалить этот вид работ из чек-листа? Отметки и замечания сохранятся в реестре, но пункт перестанет отображаться в разделах."))return;
+ var cs=customFor(secId);
+ for(var i=0;i<cs.length;i++){if(cs[i].id===id){cs.splice(i,1);break;}}
+ for(var oid in state.data){if(state.data[oid].checks)delete state.data[oid].checks[secId+":c"+id];}
+ save();renderMain();
+}
+function saveCustomItem(secId,id){
+ var key=secId+":c"+id;
+ var tEl=document.getElementById("ce_t_"+key),hEl=document.getElementById("ce_h_"+key),nEl=document.getElementById("ce_n_"+key);
+ var cs=customFor(secId),it=null;
+ for(var i=0;i<cs.length;i++)if(cs[i].id===id)it=cs[i];
+ if(!it)return;
+ it.t=tEl.value.trim()||it.t;it.how=hEl.value.trim();it.norm=nEl.value.trim();it.tm=Date.now();
+ ui.normEdit=null;save();renderMain();
+}
+function itemTitleFor(rem){
+ var key=rem.key||(rem.sec+":"+rem.idx);
+ var p=key.indexOf(":"),secId=key.slice(0,p),rest=key.slice(p+1);
+ var sec=findSecById(secId);if(!sec)return "";
+ if(rest.charAt(0)==="c"){var cs=customFor(secId),rid=rest.slice(1);for(var i=0;i<cs.length;i++)if(cs[i].id===rid)return cs[i].t;return "";}
+ var n=parseInt(rest,10),it=sec.items[n];
+ return it?((n+1)+". "+it.t):"";
+}
+
+/* ---------- actions ---------- */
+function selectObject(id){state.active=id;ui.tab=null;ui.showAdd=false;ui.editId=null;save();renderSidebar();renderMain();}
+function showAddForm(){ui.showAdd=true;ui.editId=null;renderSidebar();}
+function editObject(id){ui.editId=id;ui.showAdd=false;renderSidebar();}
+function cancelForm(){ui.showAdd=false;ui.editId=null;renderSidebar();}
+function saveObject(){
+ var name=document.getElementById("f_name").value.trim();
+ if(!name){alert("Укажите название объекта (адрес)");return;}
+ if(ui.editId){
+  var o=null;for(var i=0;i<state.objects.length;i++){if(state.objects[i].id===ui.editId)o=state.objects[i];}
+  if(o){o.name=name;o.cust=document.getElementById("f_cust").value.trim();o.contract=document.getElementById("f_contract").value.trim();o.t=Date.now();}
+ }else{
+  var id="o"+Date.now().toString(36);
+  state.objects.push({id:id,t:Date.now(),name:name,cust:document.getElementById("f_cust").value.trim(),contract:document.getElementById("f_contract").value.trim()});
+  state.data[id]={checks:{},remarks:[]};
+  state.active=id;ui.tab="over";
+ }
+ ui.showAdd=false;ui.editId=null;save();renderSidebar();renderMain();
+}
+function delObject(id){
+ if(!confirm("Удалить объект вместе со всеми чек-листами и замечаниями?"))return;
+ var newArr=[];for(var i=0;i<state.objects.length;i++){if(state.objects[i].id!==id)newArr.push(state.objects[i]);}
+ state.objects=newArr;delete state.data[id];
+ if(state.active===id)state.active=state.objects.length?state.objects[0].id:null;
+ save();renderSidebar();renderMain();
+}
+function setTab(t){ui.tab=t;ui.remarkOpen=null;ui.normEdit=null;ui.detail=null;renderSidebar();renderMain();window.scrollTo(0,0);}
+function setFilter(f){ui.filter=f;renderMain();}
+function setCheck(key,v){var c=ensureC(key);c.status=v;c.t=Date.now();if(v!=="viol")ui.filter==="viol"&&renderMain();save();renderSidebar();renderMain();}
+function setJournal(key,v){var c=ensureC(key);c.journal=v;c.t=Date.now();save();renderMain();}
+function setJnum(key,v){var c=ensureC(key);c.jnum=v;c.t=Date.now();save();}
+function setNote(key,v){var c=ensureC(key);c.note=v;c.t=Date.now();save();}
+function setDoc(key,v){var c=ensureC(key);c.status=v?"ok":"";c.t=Date.now();save();renderMain();}
+function toggleRemarkForm(id,idx){ui.remarkOpen=(id===null)?null:id+":"+idx;renderMain();}
+function addRemark(secId,key){
+ var ta=document.getElementById("rem_text_"+key);
+ var txt=ta.value.trim();
+ if(!txt){alert("Опишите замечание");return;}
+ var dl=document.getElementById("rem_dl_"+key).value;
+ var d=od();
+ d.remarks.push({id:"r"+Date.now().toString(36),t:Date.now(),sec:secId,key:key,text:txt,date:today(),deadline:dl,status:"open",closed:"",res:""});
+ ui.remarkOpen=null;save();renderSidebar();renderMain();
+}
+function closeRemark(id){
+ var d=od();
+ for(var i=0;i<d.remarks.length;i++){
+  if(d.remarks[i].id===id){
+   var r=d.remarks[i];
+   var res=prompt("Как устранено (кратко):",r.res||"");
+   if(res===null)return;
+   r.status="closed";r.closed=today();r.res=res.trim();r.t=Date.now();
+  }
+ }
+ save();renderSidebar();renderMain();
+}
+function delRemark(id){
+ if(!confirm("Удалить замечание?"))return;
+ var d=od(),n=[];for(var i=0;i<d.remarks.length;i++){if(d.remarks[i].id!==id)n.push(d.remarks[i]);}
+ d.remarks=n;save();renderSidebar();renderMain();
+}
+
+/* ---------- допуски, акты, материалы, файлы ---------- */
+function escA(s){return esc(s).replace(/'/g,"&#39;");}
+function toggleNormEdit(key){ui.normEdit=(ui.normEdit===key)?null:key;renderMain();}
+function saveNorm(key){
+ var ta=document.getElementById("norm_ta_"+key);
+ if(!ta)return;
+ ensureC(key).normEdit=ta.value.trim();
+ ui.normEdit=null;save();renderMain();
+}
+function resetNorm(key){ensureC(key).normEdit="";save();renderMain();}
+function setItemStatus(key,v){var c=ensureC(key);c.status=v;c.t=Date.now();save();renderSidebar();renderMain();}
+function toggleDetail(key){ui.detail=(ui.detail===key)?null:key;renderMain();}
+function setItemAct(k,v){var c=ensureC(k);c.actDone=v;c.t=Date.now();save();renderMain();}
+function setItemActNum(k,v){var c=ensureC(k);c.actNum=v;c.t=Date.now();save();}
+function setItemActDate(k,v){var c=ensureC(k);c.actDate=v;c.t=Date.now();save();renderMain();}
+function getMats(k){var c=ensureC(k);if(!c.mats)c.mats=[];return c.mats;}
+function addMat(k){
+ var nameEl=document.getElementById("mat_name_"+k),numEl=document.getElementById("mat_num_"+k);
+ if(!nameEl)return;
+ var name=nameEl.value.trim();
+ if(!name){alert("Укажите материал");return;}
+ getMats(k).push({id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:name,num:numEl?numEl.value.trim():"",date:"",issuer:""});
+ ensureC(k).t=Date.now();save();renderMain();
+}
+function setMatField(k,id,f,v){var ms=getMats(k);for(var i=0;i<ms.length;i++){if(ms[i].id===id)ms[i][f]=v;}ensureC(k).t=Date.now();save();}
+function delMat(k,id){
+ if(!confirm("Удалить запись о материале?"))return;
+ var ms=getMats(k),n=[];for(var i=0;i<ms.length;i++){if(ms[i].id!==id)n.push(ms[i]);}
+ ensureC(k).mats=n;save();renderMain();
+}
+var idbDb=null;
+function idbOpen(){
+ if(idbDb)return Promise.resolve(idbDb);
+ return new Promise(function(res,rej){
+  var rq=indexedDB.open("sk_izhs_files",1);
+  rq.onupgradeneeded=function(){rq.result.createObjectStore("files");};
+  rq.onsuccess=function(){idbDb=rq.result;res(idbDb);};
+  rq.onerror=function(){rej(rq.error);};
+ });
+}
+function idbPut(key,blob){return idbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("files","readwrite");tx.objectStore("files").put(blob,key);tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});});}
+function idbGet(key){return idbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("files","readonly");var rq=tx.objectStore("files").get(key);rq.onsuccess=function(){res(rq.result);};rq.onerror=function(){rej(rq.error);};});});}
+function idbDel(key){return idbOpen().then(function(db){return new Promise(function(res,rej){var tx=db.transaction("files","readwrite");tx.objectStore("files").delete(key);tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});});}
+function addFiles(objId,key,input){
+ var fls=input.files;if(!fls||!fls.length)return;
+ var d=state.data[objId];if(!d)return;
+ var chain=Promise.resolve();
+ for(var i=0;i<fls.length;i++){
+  (function(f){
+   var id="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+   d.files.push({id:id,name:f.name,size:f.size,key:key});
+   chain=chain.then(function(){return idbPut(id,f);});
+  })(fls[i]);
+ }
+ chain.then(function(){save();renderMain();}).catch(function(){alert("Не удалось сохранить файл в хранилище браузера");});
+ input.value="";
+}
+function openAtt(id){
+ var d=od();var name="файл";
+ if(d){for(var i=0;i<d.files.length;i++){if(d.files[i].id===id)name=d.files[i].name;}}
+ idbGet(id).then(function(b){
+  if(!b){alert("Файл не найден в хранилище этого устройства (возможно, записи перенесены с другого устройства).");return;}
+  var url=URL.createObjectURL(b);
+  var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
+ });
+}
+function delAtt(id){
+ if(!confirm("Удалить файл?"))return;
+ var d=od(),n=[];for(var i=0;i<d.files.length;i++){if(d.files[i].id!==id)n.push(d.files[i]);}
+ d.files=n;idbDel(id);
+ save();renderMain();
+}
+
+/* ---------- синхронизация с сервером ---------- */
+function syncBlockHTML(){
+ var cfg=getSyncCfg();
+ var yd=getYdCfg();
+ var h='<div style="margin-top:16px;border-top:1px solid #e3e8ef;padding-top:10px">';
+ h+='<div style="font-weight:700;margin-bottom:6px">Синхронизация</div>';
+ h+='<input id="sync_url" placeholder="Адрес сервера (https://…)" value="'+esc(cfg.url)+'" oninput="saveSyncCfg()">';
+ h+='<input id="sync_code" type="password" placeholder="Код доступа" value="'+esc(cfg.code)+'" style="margin-top:4px" oninput="saveSyncCfg()">';
+ h+='<button class="btn btn-acc" style="width:100%;margin-top:8px" onclick="syncNow(false)">Синхронизировать</button>';
+ h+='<div class="mut" id="sync_status" style="margin-top:4px">'+esc(syncLast||(cfg.url?"настроено":"не настроено"))+'</div>';
+ h+='<div style="margin-top:12px;border-top:1px dashed #e3e8ef;padding-top:8px">';
+ h+='<div style="font-weight:700;margin-bottom:6px">Яндекс Диск</div>';
+ h+='<input id="yd_token" type="password" placeholder="OAuth-токен Яндекс Диска" value="'+esc(yd.token)+'" oninput="saveYdCfg()">';
+ h+='<input id="yd_path" placeholder="Путь файла (app:/sk-izhs-sync.json)" value="'+esc(yd.path||"")+'" style="margin-top:4px" oninput="saveYdCfg()">';
+ h+='<label style="display:block;margin-top:6px"><input type="checkbox" id="yd_auto" '+(yd.auto?"checked":"")+' onchange="saveYdCfg()"> Автосинхронизация (при запуске и после изменений)</label>';
+ h+='<div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1" onclick="ydCheckToken()">Проверить токен</button><button class="btn btn-acc" style="flex:1" onclick="ydSync(false)">Синхронизировать</button></div>';
+ h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
+ h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
+ h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
+  +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
+  +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
+  +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
+  +'4. Создайте приложение и скопируйте его ID (ClientID).<br>'
+  +'5. Откройте oauth.yandex.ru/authorize?response_type=token&amp;client_id=ВАШ_ID, подтвердите доступ — скопируйте показанный токен.<br>'
+  +'6. Вставьте токен выше, нажмите «Проверить токен», затем «Синхронизировать».<br>'
+  +'Файл состояния: app:/sk-izhs-sync.json (папка «Приложения» на вашем Диске). При полных правах можно указать любой путь, например disk:/СК-контроль/sk-izhs-sync.json — папку приложение создаст само.<br>'
+  +'Токен хранится только в этом браузере. Он даёт приложениям доступ к Диску в пределах выбранных прав — не передавайте его никому.</div>';
+ h+='</div>';
+ h+='</div>';
+ return h;
+}
+function getSyncCfg(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_sync")||"null");if(c&&c.url)return c;}catch(e){}return {url:"",code:""};}
+function saveSyncCfg(){
+ var urlEl=document.getElementById("sync_url"),codeEl=document.getElementById("sync_code");
+ if(!urlEl)return;
+ var url=urlEl.value.trim().replace(/\/+$/,"");
+ localStorage.setItem("sk_izhs_sync",JSON.stringify({url:url,code:codeEl?codeEl.value.trim():""}));
+ var st=document.getElementById("sync_status");
+ if(st)st.textContent=url?(url.indexOf("https:")===0?"настроено (https)":"настроено (внимание: не https)"):"не настроено";
+}
+var syncLast="",ydLast="";
+function setSyncStatus(t){syncLast=t;var el=document.getElementById("sync_status");if(el)el.textContent=t;}
+function setYdStatus(t){ydLast=t;var el=document.getElementById("yd_status");if(el)el.textContent=t;}
+var syncBusy=false,pushTimer=null;
+function queuePush(){var cfg=getSyncCfg();if(cfg.url&&cfg.code&&!syncBusy){clearTimeout(pushTimer);pushTimer=setTimeout(function(){syncNow(true);},4000);}var ydc=getYdCfg();if(ydc.token&&ydc.auto)ydQueue();}
+function syncNow(silent){
+ var cfg=getSyncCfg();
+ if(!cfg.url||!cfg.code){if(!silent)alert("Укажите адрес сервера и код доступа в левом меню («Синхронизация»)");return Promise.resolve();}
+ if(syncBusy)return Promise.resolve();
+ syncBusy=true;setSyncStatus("синхронизация…");
+ var base=cfg.url.replace(/\/+$/,"");
+ var gh={"X-Sync-Code":cfg.code,"Content-Type":"application/json"};
+ return fetch(base+"/api/state",{headers:gh}).then(function(r){return r.json();}).then(function(res){
+  if(!res.ok)throw new Error(res.err||"Ошибка сервера");
+  if(res.state)mergeState(res.state);
+  save();
+  return fetch(base+"/api/state",{method:"POST",headers:gh,body:JSON.stringify(state)});
+ }).then(function(r){return r.json();}).then(function(res){
+  if(res.ok&&res.state){mergeState(res.state);save();}
+  syncBusy=false;setSyncStatus("синхронизировано в "+new Date().toLocaleTimeString());
+  renderSidebar();renderMain();
+ }).catch(function(e){syncBusy=false;setSyncStatus("нет связи");if(!silent)alert("Синхронизация не удалась: "+e.message);});
+}
+
+/* ---------- синхронизация через Яндекс Диск ---------- */
+function getYdCfg(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_yd")||"null");if(c&&c.token)return c;}catch(e){}return {token:"",path:"app:/sk-izhs-sync.json",auto:true};}
+function saveYdCfg(){
+ var tEl=document.getElementById("yd_token"),pEl=document.getElementById("yd_path"),aEl=document.getElementById("yd_auto");
+ if(!tEl)return;
+ var c={token:tEl.value.trim(),path:(pEl&&pEl.value.trim())||"app:/sk-izhs-sync.json",auto:aEl?!!aEl.checked:true};
+ localStorage.setItem("sk_izhs_yd",JSON.stringify(c));
+ var st=document.getElementById("yd_status");
+ if(st)st.textContent=c.token?(c.auto?"автосинхронизация включена":"токен сохранён, авто выключено"):"не настроено";
+}
+function ydApi(p){
+ var cfg=getYdCfg();
+ return fetch("https://cloud-api.yandex.net/v1/disk/"+p,{headers:{"Authorization":"OAuth "+cfg.token}}).then(function(r){
+  return r.json().then(function(j){j.__st=r.status;return j;});
+ });
+}
+var ydBusy=false,ydTimer=null;
+function ydQueue(){var c=getYdCfg();if(!c.token||!c.auto||ydBusy)return;clearTimeout(ydTimer);ydTimer=setTimeout(function(){ydSync(true);},4000);}
+function ydUploadOnce(path){
+ return ydApi("resources/upload?path="+path+"&overwrite=true").then(function(j){
+  if(j.__st===409)throw new Error("YD409");
+  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при запросе ссылки загрузки"));
+  return fetch(j.href,{method:"PUT",body:new Blob([JSON.stringify(state)],{type:"application/octet-stream"})});
+ }).then(function(r){
+  if(r.status<200||r.status>=300)throw new Error("Не удалось отправить файл на Диск (HTTP "+r.status+"). Если браузер пишет ошибку CORS — напишите разработчику.");
+  return null;
+ });
+}
+function ydEnsureDir(dir){
+ if(!dir)return Promise.resolve();
+ return ydApi("resources?path="+encodeURIComponent(dir)).then(function(j){
+  if(j.__st===200)return null;
+  if(j.__st===404)return fetch("https://cloud-api.yandex.net/v1/disk/resources?path="+encodeURIComponent(dir),{method:"PUT",headers:{"Authorization":"OAuth "+(getYdCfg().token||"")}}).then(function(r){
+   if(r.status<200||r.status>=300)throw new Error("Не удалось создать папку на Диске");
+   return null;
+  });
+  return null;
+ });
+}
+function ydSync(silent){
+ var cfg=getYdCfg();
+ if(!cfg.token){if(!silent)alert("Вставьте OAuth-токен Яндекс Диска в настройках синхронизации в левом меню");return Promise.resolve();}
+ if(ydBusy)return Promise.resolve();
+ ydBusy=true;setYdStatus("синхронизация с Диском…");
+ var path=encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json");
+ return ydApi("resources/download?path="+path).then(function(j){
+  if(j.__st===404)return null;
+  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st));
+  return fetch(j.href).then(function(r){
+   if(!r.ok)throw new Error("Не удалось скачать файл с Диска (HTTP "+r.status+")");
+   return r.text();
+  });
+ }).then(function(remote){
+  if(remote){try{mergeState(JSON.parse(remote));save();}catch(e){}}
+  return ydUploadOnce(path).catch(function(e){
+   if(String(e.message||"")!=="YD409")throw e;
+   var dir=(cfg.path||"").replace(/[^\/]*$/,"");
+   return ydEnsureDir(dir).then(function(){return ydUploadOnce(path);});
+  });
+ }).then(function(){
+  ydBusy=false;setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
+  renderSidebar();renderMain();
+ }).catch(function(e){
+  ydBusy=false;
+  var m=e.message||"ошибка сети";
+  if(String(m).indexOf("Failed to fetch")>=0)m="ошибка сети (нет интернета или запрос заблокирован)";
+  setYdStatus("ошибка: "+m);
+  if(!silent)alert("Синхронизация с Диском не удалась: "+m);
+ });
+}
+function ydCheckToken(){
+ var tEl=document.getElementById("yd_token"),st=document.getElementById("yd_status");
+ var tok=tEl?tEl.value.trim():"";
+ if(!tok){if(st)st.textContent="введите токен";return;}
+ fetch("https://cloud-api.yandex.net/v1/disk/",{headers:{"Authorization":"OAuth "+tok}}).then(function(r){
+  return r.json().then(function(j){j.__st=r.status;return j;});
+ }).then(function(j){
+  if(j.__st!==200){if(st)st.textContent="токен не подошёл (HTTP "+j.__st+")";return;}
+  var free=Math.round(((j.total_size||0)-(j.used||0))/1073741824);
+  if(st)st.textContent="токен действует"+(j.user&&j.user.login?", аккаунт: "+j.user.login:"")+" · свободно "+free+" ГБ";
+ }).catch(function(e){if(st)st.textContent="ошибка сети: "+(e.message||"нет связи");});
+}
+function toggleYdHelp(){var el=document.getElementById("yd_help");if(el)el.style.display=el.style.display==="none"?"block":"none";}
+
+/* ---------- import / export ---------- */
+function download(name,text,type){
+ var blob=new Blob(["\ufeff"+text],{type:type});
+ var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);},500);
+}
+function normData(d){if(!d.checks)d.checks={};if(!d.remarks)d.remarks=[];if(!d.materials)d.materials={};if(!d.files)d.files=[];return d;}
+function mergeState(imp){
+ normData(state);
+ imp.objects.forEach(function(io){
+  var idx=-1;
+  for(var i=0;i<state.objects.length;i++){if(state.objects[i].id===io.id){idx=i;break;}}
+  var idat=normData(imp.data&&imp.data[io.id]?imp.data[io.id]:{checks:{},remarks:[]});
+  if(idx<0){state.objects.push(io);state.data[io.id]=idat;return;}
+  var lo=state.objects[idx];
+  if((io.t||0)>(lo.t||0)){lo.name=io.name;lo.cust=io.cust;lo.contract=io.contract;lo.t=io.t;}
+  if(!state.data[io.id])state.data[io.id]={checks:{},remarks:[]};
+  var ld=normData(state.data[io.id]);
+  Object.keys(idat.checks).forEach(function(k){
+   var a=ld.checks[k],b=idat.checks[k];
+   if(!a)ld.checks[k]=b;else if((b.t||0)>(a.t||0))ld.checks[k]=b;
+  });
+  idat.remarks.forEach(function(r){
+   var found=-1;
+   for(var i=0;i<ld.remarks.length;i++){if(ld.remarks[i].id===r.id){found=i;break;}}
+   if(found<0)ld.remarks.push(r);
+   else{var a=ld.remarks[found];
+    if(((r.t||0)>(a.t||0))||(a.status==="open"&&r.status==="closed"))ld.remarks[found]=r;
+   }
+  });
+  var seen={};ld.files=ld.files.concat(idat.files).filter(function(x){if(seen[x.id])return false;seen[x.id]=true;return true;});
+  for(var mk in idat.materials){if(!ld.materials[mk])ld.materials[mk]=idat.materials[mk];}
+ });
+ if(!state.custom)state.custom={};
+ if(!imp.custom)imp.custom={};
+ Object.keys(imp.custom).forEach(function(sc){
+  var arr=imp.custom[sc]||[];if(!arr.length)return;
+  if(!state.custom[sc])state.custom[sc]=[];
+  arr.forEach(function(it){
+   var found=-1;
+   for(var i=0;i<state.custom[sc].length;i++){if(state.custom[sc][i].id===it.id){found=i;break;}}
+   if(found<0)state.custom[sc].push(it);
+   else if((it.tm||0)>(state.custom[sc][found].tm||0))state.custom[sc][found]=it;
+  });
+ });
+}
+function exportJSON(){
+ download("sync-stroikontrol-"+today()+".json",JSON.stringify(state,null,1),"application/json");
+}
+function importJSON(inp){
+ var f=inp.files[0];if(!f)return;
+ var reader=new FileReader();
+ reader.onload=function(){
+  try{
+   var s=JSON.parse(reader.result);
+   if(!s.objects||!s.objects.length)throw new Error("bad");
+   if(!s.data)s.data={};
+   var merge=confirm("ОК — объединить с текущими данными (ничего не потеряется).\nОтмена — полностью заменить всё на данные из файла.");
+   if(merge)mergeState(s);else state=s;
+   if(!state.objects.some(function(o){return o.id===state.active;})){state.active=state.objects.length?state.objects[0].id:null;}
+   save();renderSidebar();renderMain();alert(merge?"Данные объединены":"Данные заменены");
+  }catch(e){alert("Файл не распознан. Нужен файл синхронизации этого приложения.");}
+ };
+ reader.readAsText(f,"utf-8");
+ inp.value="";
+}
+function exportCSV(){
+ if(!obj()){alert("Сначала добавьте объект");return;}
+ var o=obj(),d=od(),lines=[];
+ lines.push(["Объект",o.name,o.cust||"",o.contract||""].join(";"));
+ lines.push("");
+ lines.push(["Раздел","№","Что проверить","Статус","Запись в журнале","№ записи","Комментарий","Акт скрытых работ","Сертификаты"].join(";"));
+ for(var k=0;k<SECTIONS.length;k++){
+  var sec=SECTIONS[k];
+  var items=itemsFor(sec);
+  for(var i=0;i<items.length;i++){
+   var c=d.checks[itemKey(sec,i)];
+   if(!c)continue;
+   var st=c.status==="ok"?"соответствует":(c.status==="viol"?"нарушение":(c.status==="na"?"исключено (не выполняется)":"не проверено"));
+   var actTxt=c.actDone?("составлен"+(c.actNum?" №"+c.actNum:"")+(c.actDate?" от "+c.actDate:"")):"нет";
+   var matsTxt=(c.mats||[]).map(function(m){return m.name+(m.num?" №"+m.num:"");}).join(", ");
+   lines.push([sec.name,String(i+1),items[i].t,st,c.journal?"да":"нет",c.jnum||"",c.note||"",actTxt,matsTxt].map(function(x){return String(x).replace(/;/g,",").replace(/\n/g," ");}).join(";"));
+  }
+ }
+ lines.push("");
+ lines.push(["РЕЕСТР ЗАМЕЧАНИЙ"].join(";"));
+ lines.push(["Раздел","Пункт","Замечание","Выявлено","Срок","Статус","Устранено","Как устранено"].join(";"));
+ for(var r=0;r<d.remarks.length;r++){
+  var rem=d.remarks[r];var secName="";
+  for(var q=0;q<SECTIONS.length;q++){if(SECTIONS[q].id===rem.sec)secName=SECTIONS[q].name;}
+  var itTitle=itemTitleFor(rem);
+  lines.push([secName,itTitle,rem.text,rem.date,rem.deadline||"",rem.status==="open"?"открыто":"устранено",rem.closed||"",rem.res||""].map(function(x){return String(x).replace(/;/g,",").replace(/\n/g," ");}).join(";"));
+ }
+ download("otchet-stroikontrol-"+today()+".csv",lines.join("\r\n"),"text/csv;charset=utf-8");
+}
+function resetAll(){
+ if(!confirm("Удалить ВСЕ объекты, чек-листы и замечания? Действие необратимо — сначала сделайте экспорт."))return;
+ state={objects:[],active:null,data:{},custom:state.custom||{}};save();renderSidebar();renderMain();
+}
+
+load();
+renderSidebar();
+renderMain();
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){navigator.serviceWorker.register("./sw.js").catch(function(){});}
+if(getSyncCfg().url&&getSyncCfg().code)syncNow(true);
+var ydc=getYdCfg();if(ydc.token&&ydc.auto)ydSync(true);
+</script>
+</body>
+</html>
