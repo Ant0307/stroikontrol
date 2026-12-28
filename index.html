@@ -720,6 +720,7 @@ function syncBlockHTML(){
  h+='<div style="margin-top:12px;border-top:1px dashed #e3e8ef;padding-top:8px">';
  h+='<div style="font-weight:700;margin-bottom:6px">Яндекс Диск</div>';
  h+='<input id="yd_token" type="password" placeholder="OAuth-токен Яндекс Диска" value="'+esc(yd.token)+'" oninput="saveYdCfg()">';
+ h+='<input id="yd_pass" type="password" placeholder="Пароль шифрования (одинаковый на всех устройствах)" value="'+esc(yd.pass||"")+'" style="margin-top:4px" oninput="saveYdCfg()">';
  h+='<input id="yd_path" placeholder="Путь файла (app:/sk-izhs-sync.json)" value="'+esc(yd.path||"")+'" style="margin-top:4px" oninput="saveYdCfg()">';
  h+='<label style="display:block;margin-top:6px"><input type="checkbox" id="yd_auto" '+(yd.auto?"checked":"")+' onchange="saveYdCfg()"> Автосинхронизация (при запуске и после изменений)</label>';
  h+='<div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1" onclick="ydCheckToken()">Проверить токен</button><button class="btn btn-acc" style="flex:1" onclick="ydSync(false)">Синхронизировать</button></div>';
@@ -731,8 +732,9 @@ function syncBlockHTML(){
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
   +'4. Создайте приложение и скопируйте его ID (ClientID).<br>'
   +'5. Откройте oauth.yandex.ru/authorize?response_type=token&amp;client_id=ВАШ_ID, подтвердите доступ — скопируйте показанный токен.<br>'
-  +'6. Вставьте токен выше, нажмите «Проверить токен», затем «Синхронизировать».<br>'
+  +'6. Вставьте токен и пароль шифрования выше, нажмите «Проверить токен», затем «Синхронизировать».<br>'
   +'Файл состояния: app:/sk-izhs-sync.json (папка «Приложения» на вашем Диске). При полных правах можно указать любой путь, например disk:/СК-контроль/sk-izhs-sync.json — папку приложение создаст само.<br>'
+  +'Файл состояния публикуется на Диске как публичная ссылка (это единственный способ, который браузер умеет скачивать), но содержимое шифруется вашим паролем — без пароля его не прочитать. Пароль должен быть одинаковым на всех устройствах.<br>'
   +'Токен хранится только в этом браузере. Он даёт приложениям доступ к Диску в пределах выбранных прав — не передавайте его никому.</div>';
  h+='</div>';
  h+='</div>';
@@ -772,11 +774,12 @@ function syncNow(silent){
 }
 
 /* ---------- синхронизация через Яндекс Диск ---------- */
-function getYdCfg(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_yd")||"null");if(c&&c.token)return c;}catch(e){}return {token:"",path:"app:/sk-izhs-sync.json",auto:true};}
+function getYdCfg(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_yd")||"null");if(c&&c.token)return c;}catch(e){}return {token:"",path:"app:/sk-izhs-sync.json",pass:"",auto:true};}
 function saveYdCfg(){
  var tEl=document.getElementById("yd_token"),pEl=document.getElementById("yd_path"),aEl=document.getElementById("yd_auto");
  if(!tEl)return;
- var c={token:tEl.value.trim(),path:(pEl&&pEl.value.trim())||"app:/sk-izhs-sync.json",auto:aEl?!!aEl.checked:true};
+ var pw=document.getElementById("yd_pass");
+ var c={token:tEl.value.trim(),path:(pEl&&pEl.value.trim())||"app:/sk-izhs-sync.json",pass:pw?pw.value:"",auto:aEl?!!aEl.checked:true};
  localStorage.setItem("sk_izhs_yd",JSON.stringify(c));
  var st=document.getElementById("yd_status");
  if(st)st.textContent=c.token?(c.auto?"автосинхронизация включена":"токен сохранён, авто выключено"):"не настроено";
@@ -810,33 +813,113 @@ function ydEnsureDir(dir){
   return null;
  });
 }
-function ydSync(silent){
- var cfg=getYdCfg();
- if(!cfg.token){if(!silent)alert("Вставьте OAuth-токен Яндекс Диска в настройках синхронизации в левом меню");return Promise.resolve();}
- if(ydBusy)return Promise.resolve();
- ydBusy=true;setYdStatus("синхронизация с Диском…");
- var path=encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json");
- return ydApi("resources/download?path="+path).then(function(j){
-  if(j.__st===404)return null;
-  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st));
+function ydGetPass(){var c=getYdCfg();return (c.pass||"").trim();}
+function ydToB64(u8){var s="";for(var i=0;i<u8.length;i+=32768){s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));}return btoa(s);}
+function ydFromB64(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+function ydCryptKey(pass,salt){
+ return crypto.subtle.importKey("raw",new TextEncoder().encode(pass),{name:"PBKDF2"},false,["deriveKey"]).then(function(km){
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:120000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ });
+}
+function ydEncryptState(st){
+ var pass=ydGetPass();
+ if(!pass)return Promise.reject(new Error("YD_NOPASS"));
+ var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ return ydCryptKey(pass,salt).then(function(key){
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,new TextEncoder().encode(JSON.stringify(st)));
+ }).then(function(ct){
+  return JSON.stringify({sk_enc:2,salt:ydToB64(salt),iv:ydToB64(iv),data:ydToB64(new Uint8Array(ct))});
+ });
+}
+function ydDecryptState(text){
+ var o;
+ try{o=JSON.parse(text);}catch(e){return Promise.reject(new Error("Файл на Диске повреждён или не является состоянием"));}
+ if(!o||!o.sk_enc)return Promise.resolve(o);
+ var pass=ydGetPass();
+ if(!pass)return Promise.reject(new Error("YD_NEEDPASS"));
+ return ydCryptKey(pass,ydFromB64(o.salt)).then(function(key){
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:ydFromB64(o.iv)},key,ydFromB64(o.data)).catch(function(){
+   throw new Error("Не удалось расшифровать файл — пароль не подходит");
+  });
+ }).then(function(pt){return JSON.parse(new TextDecoder().decode(pt));});
+}
+function ydPublish(cfg){
+ return fetch("https://cloud-api.yandex.net/v1/disk/resources/publish?path="+encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json"),{method:"PUT",headers:{"Authorization":"OAuth "+(cfg.token||"")}}).then(function(r){
+  if(r.status<200||r.status>=300)throw new Error("Не удалось опубликовать файл на Диске (HTTP "+r.status+")");
+  return null;
+ });
+}
+function ydDownloadHref(pk){
+ return ydApi("public/resources/download?public_key="+encodeURIComponent(pk)).then(function(j){
+  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при получении ссылки скачивания"));
   return fetch(j.href).then(function(r){
    if(!r.ok)throw new Error("Не удалось скачать файл с Диска (HTTP "+r.status+")");
    return r.text();
   });
- }).then(function(remote){
-  if(remote){try{mergeState(JSON.parse(remote));save();}catch(e){}}
-  return ydUploadOnce(path).catch(function(e){
+ });
+}
+function ydGetPublicKey(cfg){
+ return ydApi("resources?path="+encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json")).then(function(j){
+  if(j.__st===404)return null;
+  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st));
+  if(!j.public_url)return "YD_NOTPUB";
+  return String(j.public_url).replace(/^.*\/[di]\//,"").replace(/\/$/,"");
+ });
+}
+function ydDownloadRemote(cfg){
+ return ydGetPublicKey(cfg).then(function(pk){
+  if(pk===null)return null;
+  if(pk==="YD_NOTPUB")return ydPublish(cfg).then(function(){return ydGetPublicKey(cfg);}).then(function(pk2){
+   if(pk2===null||pk2==="YD_NOTPUB")throw new Error("Не удалось опубликовать файл состояния на Диске");
+   return ydDownloadHref(pk2);
+  });
+  return ydDownloadHref(pk);
+ });
+}
+function ydUploadOnce(cfg){
+ var p=encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json");
+ return ydEncryptState(state).then(function(text){
+  return ydApi("resources/upload?path="+p+"&overwrite=true").then(function(j){
+   if(j.__st===409)throw new Error("YD409");
+   if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при запросе ссылки загрузки"));
+   return fetch(j.href,{method:"PUT",body:new Blob([text],{type:"application/octet-stream"})});
+  });
+ }).then(function(r){
+  if(r.status<200||r.status>=300)throw new Error("Не удалось отправить файл на Диск (HTTP "+r.status+")");
+  return null;
+ });
+}
+function ydSync(silent){
+ var cfg=getYdCfg();
+ if(!cfg.token){if(!silent)alert("Вставьте OAuth-токен Яндекс Диска в настройках синхронизации в левом меню");return Promise.resolve();}
+ if(ydBusy)return Promise.resolve();
+ if(!ydGetPass()){setYdStatus("ошибка: задайте пароль шифрования");if(!silent)alert("Задайте пароль шифрования — без него содержимое файла нельзя защитить");return Promise.resolve();}
+ ydBusy=true;setYdStatus("синхронизация с Диском…");
+ return ydDownloadRemote(cfg).then(function(remote){
+  if(remote){
+   return ydDecryptState(remote).then(function(obj){
+    if(obj&&obj.objects){mergeState(obj);save();}
+    return ydUploadOnce(cfg).catch(function(e){
+     if(String(e.message||"")!=="YD409")throw e;
+     var dir=(cfg.path||"").replace(/[^\/]*$/,"");
+     return ydEnsureDir(dir).then(function(){return ydUploadOnce(cfg);});
+    });
+   });
+  }
+  return ydUploadOnce(cfg).catch(function(e){
    if(String(e.message||"")!=="YD409")throw e;
    var dir=(cfg.path||"").replace(/[^\/]*$/,"");
-   return ydEnsureDir(dir).then(function(){return ydUploadOnce(path);});
+   return ydEnsureDir(dir).then(function(){return ydUploadOnce(cfg);});
   });
- }).then(function(){
+ }).then(function(){return ydPublish(cfg);}).then(function(){
   ydBusy=false;setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
   renderSidebar();renderMain();
  }).catch(function(e){
   ydBusy=false;
   var m=e.message||"ошибка сети";
   if(String(m).indexOf("Failed to fetch")>=0)m="ошибка сети (нет интернета или запрос заблокирован)";
+  if(m==="YD_NEEDPASS")m="файл на Диске зашифрован — введите пароль шифрования";
+  if(m==="YD_NOPASS")m="задайте пароль шифрования";
   setYdStatus("ошибка: "+m);
   if(!silent)alert("Синхронизация с Диском не удалась: "+m);
  });
