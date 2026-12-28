@@ -727,7 +727,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.9.2 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.10 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -739,6 +739,26 @@ function syncBlockHTML(){
   +'Каждая синхронизация создаёт новый файл вида sk-izhs-sync-*.json, актуальный — самый свежий по дате; файлы старше суток приложение убирает само.<br>'
   +'Если статус пишет «файл на Диске ещё не готов» — Диск отдаёт свежезагруженный файл с задержкой; обычно хватает пары секунд. Если ошибка повторяется — проверьте в папке «Приложения» на Диске, что все файлы sk-izhs-sync-*.json именно JSON (внутри видна строка «sk_enc»), а не HTML-страницы.<br>'
   +'Токен хранится только в этом браузере. Он даёт приложениям доступ к Диску в пределах выбранных прав — не передавайте его никому.</div>';
+ h+='</div>';
+ var gh=getGhCfg();
+ h+='<div style="margin-top:12px;border-top:1px dashed #e3e8ef;padding-top:8px">';
+ h+='<div style="font-weight:700;margin-bottom:6px">GitHub — рекомендуемый способ</div>';
+ h+='<input id="gh_token" type="password" placeholder="GitHub-токен" value="'+esc(gh.token||"")+'" oninput="saveGhCfg()">';
+ h+='<input id="gh_repo" placeholder="Репозиторий: владелец/имя (ant0307/stroikontrol)" value="'+esc(gh.repo||"")+'" style="margin-top:4px" oninput="saveGhCfg()">';
+ h+='<input id="gh_path" placeholder="Путь файла (sync/sk-izhs-sync.json)" value="'+esc(gh.path||"")+'" style="margin-top:4px" oninput="saveGhCfg()">';
+ h+='<label style="display:block;margin-top:6px"><input type="checkbox" id="gh_auto" '+(gh.auto?"checked":"")+' onchange="saveGhCfg()"> Автосинхронизация GitHub (при запуске и после изменений)</label>';
+ h+='<div style="display:flex;gap:6px;margin-top:8px"><button class="btn" style="flex:1" onclick="ghCheckToken()">Проверить токен</button><button class="btn btn-acc" style="flex:1" onclick="ghSync(false)">Синхронизировать</button></div>';
+ h+='<div class="mut" id="gh_status" style="margin-top:4px">'+esc(ghLast||(gh.token?(gh.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
+ h+='<a href="#" onclick="toggleGhHelp();return false">Как получить токен</a>';
+ h+='<div id="gh_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
+  +'<b>Версия сборки: 10.10 (28.12.2026).</b> Синхронизация идёт напрямую с GitHub API — без публикации, кешей и задержек Диска.<br>'
+  +'1. На компьютере откройте github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → «Generate new token».<br>'
+  +'2. Название — любое; срок действия — сколько нужно. Repository access — «Only select repositories» → выберите репозиторий сайта (ant0307/stroikontrol).<br>'
+  +'3. Permissions → Repository permissions → Contents → «Read and write». Создайте токен и скопируйте его.<br>'
+  +'4. Вставьте токен и репозиторий выше; путь файла — sync/sk-izhs-sync.json. Нажмите «Проверить токен», затем «Синхронизировать».<br>'
+  +'Файл состояния хранится в репозитории зашифрованным вашим паролем (поле в блоке Яндекс Диск) — даже в публичном репозитории без пароля его не прочитать.<br>'
+  +'Каждая выгрузка — один коммит в репозиторий. Токен хранится только в этом браузере и даёт доступ лишь к выбранному репозиторию.<br>'
+  +'Яндекс Диск остаётся запасным способом; автосинхронизацию включайте только у одного из способов.</div>';
  h+='</div>';
  h+='</div>';
  return h;
@@ -756,7 +776,7 @@ var syncLast="",ydLast="";
 function setSyncStatus(t){syncLast=t;var el=document.getElementById("sync_status");if(el)el.textContent=t;}
 function setYdStatus(t){ydLast=t;var el=document.getElementById("yd_status");if(el)el.textContent=t;}
 var syncBusy=false,pushTimer=null;
-function queuePush(){var cfg=getSyncCfg();if(cfg.url&&cfg.code&&!syncBusy){clearTimeout(pushTimer);pushTimer=setTimeout(function(){syncNow(true);},4000);}var ydc=getYdCfg();if(ydc.token&&ydc.auto)ydQueue();}
+function queuePush(){var cfg=getSyncCfg();if(cfg.url&&cfg.code&&!syncBusy){clearTimeout(pushTimer);pushTimer=setTimeout(function(){syncNow(true);},4000);}var ydc=getYdCfg();if(ydc.token&&ydc.auto)ydQueue();var ghc=getGhCfg();if(ghc.token&&ghc.auto)ghQueue();}
 function syncNow(silent){
  var cfg=getSyncCfg();
  if(!cfg.url||!cfg.code){if(!silent)alert("Укажите адрес сервера и код доступа в левом меню («Синхронизация»)");return Promise.resolve();}
@@ -1023,6 +1043,99 @@ function ydCheckToken(){
 }
 function toggleYdHelp(){var el=document.getElementById("yd_help");if(el)el.style.display=el.style.display==="none"?"block":"none";}
 
+/* ---------- GitHub sync ---------- */
+var ghBusy=false,ghTimer=null,ghLast="";
+function setGhStatus(t){ghLast=t;var el=document.getElementById("gh_status");if(el)el.textContent=t;}
+function getGhCfg(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_gh")||"null");if(c)return c;}catch(e){}return {};}
+function saveGhCfg(){
+ var te=document.getElementById("gh_token"),re=document.getElementById("gh_repo"),pe=document.getElementById("gh_path"),ae=document.getElementById("gh_auto");
+ if(!te)return;
+ localStorage.setItem("sk_izhs_gh",JSON.stringify({token:te.value.trim(),repo:re?re.value.trim():"",path:pe?(pe.value.trim()||"sync/sk-izhs-sync.json"):"sync/sk-izhs-sync.json",auto:!!(ae&&ae.checked)}));
+}
+function toggleGhHelp(){var el=document.getElementById("gh_help");if(el)el.style.display=el.style.display==="none"?"block":"none";}
+function ghHeaders(){var c=getGhCfg();return {Accept:"application/vnd.github+json",Authorization:"Bearer "+(c.token||""),"X-GitHub-Api-Version":"2022-11-28"};}
+function ghApi(method,url,body){
+ var opts={method:method,headers:ghHeaders()};
+ if(body){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}
+ return fetch(url,opts).then(function(r){return r.json().then(function(j){j.__st=r.status;return j;},function(){return {__st:r.status};});});
+}
+function ghToB64(u8){var s="";for(var i=0;i<u8.length;i+=32768){s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));}return btoa(s);}
+function ghFromB64(b){var s=atob(String(b).replace(/\s+/g,"")),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new TextDecoder().decode(u);}
+function ghContentsUrl(){var c=getGhCfg();return "https://api.github.com/repos/"+(c.repo||"")+"/contents/"+encodeURIComponent(c.path||"sync/sk-izhs-sync.json");}
+function ghDownload(){
+ return ghApi("GET",ghContentsUrl()).then(function(j){
+  if(j.__st===404)return null;
+  if(j.__st===401)throw new Error("GitHub: токен не подошёл (HTTP 401) — проверьте токен и срок действия");
+  if(j.__st!==200)throw new Error(j.message?("GitHub: "+j.message):("HTTP "+j.__st));
+  if(!j.content)return null;
+  state._ghsha=j.sha;
+  return ghFromB64(j.content);
+ });
+}
+function ghUpload(attempt){
+ attempt=attempt||0;
+ return ghApi("GET",ghContentsUrl()).then(function(j){
+  var sha=(j.__st===200&&j.sha)?j.sha:null;
+  return ydEncryptState(state).then(function(text){
+   try{state._mv=JSON.parse(text).mv;}catch(e){state._mv=null;}
+   state._size=text.length;
+   var body={message:"СК ИЖС: обновление состояния",content:ghToB64(new TextEncoder().encode(text))};
+   if(sha)body.sha=sha;
+   return ghApi("PUT",ghContentsUrl(),body).then(function(j2){
+    if((j2.__st===409||j2.__st===422)&&attempt<2){
+     return ghDownload().then(function(remote){
+      return ydDecryptState(remote).then(function(obj){if(obj&&obj.objects)mergeState(obj);}).catch(function(){return null;});
+     }).then(function(){save();return ghUpload(attempt+1);});
+    }
+    if(j2.__st>=400)throw new Error(j2.message?("GitHub: "+j2.message):("HTTP "+j2.__st+" при выгрузке в GitHub"));
+    return null;
+   });
+  });
+ });
+}
+function ghSync(silent){
+ var c=getGhCfg();
+ if(!c.token||!c.repo){if(!silent)alert("Вставьте GitHub-токен и репозиторий в настройках синхронизации в левом меню");return Promise.resolve();}
+ if(!ydGetPass()){setGhStatus("ошибка: задайте пароль шифрования (поле «Пароль шифрования» в блоке Яндекс Диск)");return Promise.resolve();}
+ ghBusy=true;setGhStatus("синхронизация с GitHub…");
+ var fixed=false,diag="",addedN=0;
+ return ghDownload().then(function(remote){
+  if(remote){
+   return ydDecryptState(remote).then(function(obj){
+    if(obj&&obj.objects){addedN=mergeState(obj)||0;save();}
+    else{fixed=true;var t=String(remote);diag=" («"+t.trim().slice(0,40)+"…»)";}
+    return ghUpload(0);
+   });
+  }
+  return ghUpload(0);
+ }).then(function(){
+  ghBusy=false;
+  setGhStatus("синхронизировано с GitHub в "+new Date().toLocaleTimeString()+" · объектов на устройстве: "+state.objects.length+(addedN>0?", принято из GitHub: "+addedN:""));
+  renderSidebar();renderMain();
+ }).catch(function(e){
+  ghBusy=false;
+  var m=e.message||"ошибка сети";
+  if(String(m).indexOf("Failed to fetch")>=0)m="ошибка сети (нет интернета или запрос заблокирован)";
+  setGhStatus("ошибка: "+m);
+  if(!silent)alert("Синхронизация с GitHub не удалась: "+m);
+ });
+}
+function ghCheckToken(){
+ var c=getGhCfg();
+ if(!c.token){setGhStatus("введите токен");return;}
+ if(!c.repo){setGhStatus("введите репозиторий в формате владелец/имя");return;}
+ setGhStatus("проверка токена…");
+ fetch("https://api.github.com/repos/"+c.repo,{headers:ghHeaders()}).then(function(r){
+  return r.json().then(function(j){j.__st=r.status;return j;},function(){return {__st:r.status};});
+ }).then(function(j){
+  if(j.__st===200)setGhStatus("токен действует, репозиторий доступен: "+(c.repo||""));
+  else if(j.__st===401)setGhStatus("токен не подошёл (HTTP 401) — проверьте токен и срок действия");
+  else if(j.__st===404)setGhStatus("репозиторий не найден (HTTP 404) — проверьте имя (владелец/имя) и права токена (Contents: Read and write)");
+  else setGhStatus("HTTP "+j.__st+(j.message?": "+j.message:""));
+ }).catch(function(e){setGhStatus("ошибка сети: "+(e.message||"нет связи"));});
+}
+function ghQueue(){var c=getGhCfg();if(!c.token||!c.auto||ghBusy)return;clearTimeout(ghTimer);ghTimer=setTimeout(function(){ghSync(true);},4000);}
+
 /* ---------- import / export ---------- */
 function download(name,text,type){
  var blob=new Blob(["\ufeff"+text],{type:type});
@@ -1131,6 +1244,7 @@ renderMain();
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){navigator.serviceWorker.register("./sw.js").catch(function(){});}
 if(getSyncCfg().url&&getSyncCfg().code)syncNow(true);
 var ydc=getYdCfg();if(ydc.token&&ydc.auto)ydSync(true);
+var ghc=getGhCfg();if(ghc.token&&ghc.auto)ghSync(true);
 </script>
 </body>
 </html>
