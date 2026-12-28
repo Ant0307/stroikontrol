@@ -909,12 +909,12 @@ function ydSync(silent){
  if(ydBusy)return Promise.resolve();
  if(!ydGetPass()){setYdStatus("ошибка: задайте пароль шифрования");if(!silent)alert("Задайте пароль шифрования — без него содержимое файла нельзя защитить");return Promise.resolve();}
  ydBusy=true;setYdStatus("синхронизация с Диском…");
- var fixed=false;
+ var fixed=false,diag="";
  return ydDownloadRemote(cfg).then(function(remote){
   if(remote){
    return ydDecryptState(remote).then(function(obj){
     if(obj&&obj.objects){mergeState(obj);save();}
-    else fixed=true;
+    else{fixed=true;var t=String(remote);diag=" ("+t.length+" байт, начало: «"+t.trim().slice(0,40)+"»)";}
     return ydUploadOnce(cfg).catch(function(e){
      if(String(e.message||"")!=="YD409")throw e;
      var dir=(cfg.path||"").replace(/[^\/]*$/,"");
@@ -929,7 +929,7 @@ function ydSync(silent){
   });
  }).then(function(){return ydPublish(cfg);}).then(function(){
   ydBusy=false;
-  if(fixed)setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+" · файл на Диске был пустым или повреждённым — перезаписан вашими данными");
+  if(fixed)setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+" · файл на Диске не удалось распознать"+diag+" — перезаписан вашими данными");
   else setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
   renderSidebar();renderMain();
  }).catch(function(e){
