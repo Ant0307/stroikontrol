@@ -727,7 +727,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.9.1 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.9.2 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -737,7 +737,7 @@ function syncBlockHTML(){
   +'Файл состояния: app:/sk-izhs-sync.json (папка «Приложения» на вашем Диске). При полных правах можно указать любой путь, например disk:/СК-контроль/sk-izhs-sync.json — папку приложение создаст само.<br>'
   +'Файл состояния публикуется на Диске как публичная ссылка (это единственный способ, который браузер умеет скачивать), но содержимое шифруется вашим паролем — без пароля его не прочитать. Пароль должен быть одинаковым на всех устройствах.<br>'
   +'Каждая синхронизация создаёт новый файл вида sk-izhs-sync-*.json, актуальный — самый свежий по дате; файлы старше суток приложение убирает само.<br>'
-  +'Если статус пишет «файл на Диске ещё не готов» — Диск отдаёт свежезагруженный файл с задержкой; обычно проверки хватает, подождите пару секунд.<br>'
+  +'Если статус пишет «файл на Диске ещё не готов» — Диск отдаёт свежезагруженный файл с задержкой; обычно хватает пары секунд. Если ошибка повторяется — проверьте в папке «Приложения» на Диске, что все файлы sk-izhs-sync-*.json именно JSON (внутри видна строка «sk_enc»), а не HTML-страницы.<br>'
   +'Токен хранится только в этом браузере. Он даёт приложениям доступ к Диску в пределах выбранных прав — не передавайте его никому.</div>';
  h+='</div>';
  h+='</div>';
@@ -894,6 +894,7 @@ function ydDownloadRemote(cfg,attempt){
  return ydListSync(cfg).then(function(list){
   if(!list.length)return null;
   var it=list[0];
+  if(state._name&&it.name===state._name&&state._size&&Number(it.size)!==state._size)throw new Error("YD_NOTREADY");
   var pub=it.public_url||it.public_key;
   if(!pub){
    if(attempt>=1)throw new Error("файл на Диске не удалось опубликовать (public-ссылка не появилась). Подождите минуту и нажмите Синхронизировать снова");
@@ -909,7 +910,7 @@ function ydUploadOnce(cfg,attempt){
  var p=encodeURIComponent("app:/"+name);
  return ydEncryptState(state).then(function(text){
   try{state._mv=JSON.parse(text).mv;}catch(e){state._mv=null;}
-  state._name=name;
+  state._name=name;state._size=text.length;
   return ydApi("resources/upload?path="+p+"&overwrite=true").then(function(j){
    if(j.__st===409)throw new Error("YD409");
    if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при запросе ссылки загрузки"));
@@ -923,7 +924,14 @@ function ydUploadOnce(cfg,attempt){
 }
 function ydVerify(cfg,attempt){
  attempt=attempt||0;
- return ydDownloadRemote(cfg).then(function(text){
+ return ydDownloadRemote(cfg).catch(function(e){
+  if(String(e.message||"")==="YD_NOTREADY"&&attempt<3){
+   setYdStatus("файл на Диске ещё не готов — проверяю ("+(attempt+1)+"/3)…");
+   return ydDelay(2500).then(function(){return ydVerify(cfg,attempt+1);});
+  }
+  if(String(e.message||"")==="YD_NOTREADY")throw new Error("файл на Диске ещё не готов — подождите пару секунд и нажмите Синхронизировать снова");
+  throw e;
+ }).then(function(text){
   var mv=null;
   try{var o=JSON.parse(String(text||""));mv=o&&o.mv||null;}catch(e){mv=null;}
   if(mv&&state._mv&&String(mv)===String(state._mv))return null;
@@ -993,6 +1001,7 @@ function ydSync(silent){
   ydBusy=false;
   var m=e.message||"ошибка сети";
   if(String(m).indexOf("Failed to fetch")>=0)m="ошибка сети (нет интернета или запрос заблокирован)";
+  if(m==="YD_NOTREADY")m="файл на Диске ещё не готов — подождите пару секунд и нажмите Синхронизировать снова";
   if(m==="YD_NEEDPASS")m="файл на Диске зашифрован — введите пароль шифрования";
   if(String(m).indexOf("запрошенный ресурс")>=0)m="файл не найден на Диске — проверьте путь и попробуйте ещё раз (или удалите старый файл в папке «Приложения» на Диске и синхронизируйте заново)";
   if(m==="YD_NOPASS")m="задайте пароль шифрования";
