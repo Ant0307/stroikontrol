@@ -713,6 +713,7 @@ function syncBlockHTML(){
  var yd=getYdCfg();
  var h='<div style="margin-top:16px;border-top:1px solid #e3e8ef;padding-top:10px">';
  h+='<div style="font-weight:700;margin-bottom:6px">Синхронизация</div>';
+ h+='<input id="sync_pass" type="password" placeholder="Пароль шифрования (общий для Диска и GitHub)" value="'+esc(getPassCommon())+'" oninput="savePassCommon()">';
  h+='<input id="sync_url" placeholder="Адрес сервера (https://…)" value="'+esc(cfg.url)+'" oninput="saveSyncCfg()">';
  h+='<input id="sync_code" type="password" placeholder="Код доступа" value="'+esc(cfg.code)+'" style="margin-top:4px" oninput="saveSyncCfg()">';
  h+='<button class="btn btn-acc" style="width:100%;margin-top:8px" onclick="syncNow(false)">Синхронизировать</button>';
@@ -727,7 +728,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.10 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.10.1 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -751,12 +752,12 @@ function syncBlockHTML(){
  h+='<div class="mut" id="gh_status" style="margin-top:4px">'+esc(ghLast||(gh.token?(gh.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleGhHelp();return false">Как получить токен</a>';
  h+='<div id="gh_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.10 (28.12.2026).</b> Синхронизация идёт напрямую с GitHub API — без публикации, кешей и задержек Диска.<br>'
+  +'<b>Версия сборки: 10.10.1 (28.12.2026).</b> Синхронизация идёт напрямую с GitHub API — без публикации, кешей и задержек Диска.<br>'
   +'1. На компьютере откройте github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → «Generate new token».<br>'
   +'2. Название — любое; срок действия — сколько нужно. Repository access — «Only select repositories» → выберите репозиторий сайта (ant0307/stroikontrol).<br>'
   +'3. Permissions → Repository permissions → Contents → «Read and write». Создайте токен и скопируйте его.<br>'
   +'4. Вставьте токен и репозиторий выше; путь файла — sync/sk-izhs-sync.json. Нажмите «Проверить токен», затем «Синхронизировать».<br>'
-  +'Файл состояния хранится в репозитории зашифрованным вашим паролем (поле в блоке Яндекс Диск) — даже в публичном репозитории без пароля его не прочитать.<br>'
+  +'Файл состояния хранится в репозитории зашифрованным вашим паролем (поле «Пароль шифрования» вверху блока Синхронизация) — даже в публичном репозитории без пароля его не прочитать.<br>'
   +'Каждая выгрузка — один коммит в репозиторий. Токен хранится только в этом браузере и даёт доступ лишь к выбранному репозиторию.<br>'
   +'Яндекс Диск остаётся запасным способом; автосинхронизацию включайте только у одного из способов.</div>';
  h+='</div>';
@@ -836,7 +837,15 @@ function ydEnsureDir(dir){
   return null;
  });
 }
-function ydGetPass(){var c=getYdCfg();return (c.pass||"").trim();}
+function getPassCommon(){try{var c=JSON.parse(localStorage.getItem("sk_izhs_pass")||"null");if(c&&c.pass)return String(c.pass);}catch(e){}return "";}
+function savePassCommon(){
+ var pe=document.getElementById("sync_pass");
+ if(!pe)return;
+ var v=pe.value.trim();
+ localStorage.setItem("sk_izhs_pass",JSON.stringify({pass:v}));
+ try{var c=JSON.parse(localStorage.getItem("sk_izhs_yd")||"null");if(c){c.pass=v;localStorage.setItem("sk_izhs_yd",JSON.stringify(c));}}catch(e){}
+}
+function ydGetPass(){var c=getPassCommon();if(c)return c;var y=getYdCfg();return (y.pass||"").trim();}
 function ydToB64(u8){var s="";for(var i=0;i<u8.length;i+=32768){s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));}return btoa(s);}
 function ydFromB64(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
 function ydCryptKey(pass,salt){
@@ -1096,7 +1105,7 @@ function ghUpload(attempt){
 function ghSync(silent){
  var c=getGhCfg();
  if(!c.token||!c.repo){if(!silent)alert("Вставьте GitHub-токен и репозиторий в настройках синхронизации в левом меню");return Promise.resolve();}
- if(!ydGetPass()){setGhStatus("ошибка: задайте пароль шифрования (поле «Пароль шифрования» в блоке Яндекс Диск)");return Promise.resolve();}
+ if(!ydGetPass()){setGhStatus("ошибка: задайте пароль шифрования (поле «Пароль шифрования» вверху блока Синхронизация)");return Promise.resolve();}
  ghBusy=true;setGhStatus("синхронизация с GitHub…");
  var fixed=false,diag="",addedN=0;
  return ghDownload().then(function(remote){
