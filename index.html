@@ -727,7 +727,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.7 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.8 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -829,7 +829,7 @@ function ydEncryptState(st){
  return ydCryptKey(pass,salt).then(function(key){
   return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,new TextEncoder().encode(JSON.stringify(st)));
  }).then(function(ct){
-  return JSON.stringify({sk_enc:2,salt:ydToB64(salt),iv:ydToB64(iv),data:ydToB64(new Uint8Array(ct))});
+  return JSON.stringify({sk_enc:2,mv:Date.now(),salt:ydToB64(salt),iv:ydToB64(iv),data:ydToB64(new Uint8Array(ct))});
  });
 }
 function ydDecryptState(text){
@@ -897,6 +897,7 @@ function ydUploadOnce(cfg,attempt){
  var p=encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json");
  attempt=attempt||0;
  return ydEncryptState(state).then(function(text){
+  try{state._mv=JSON.parse(text).mv;}catch(e){state._mv=null;}
   return ydApi("resources/upload?path="+p+"&overwrite=true").then(function(j){
    if(j.__st===409)throw new Error("YD409");
    if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при запросе ссылки загрузки"));
@@ -913,17 +914,33 @@ function ydDeletePath(cfg){
   return r.status;
  }).catch(function(){return 0;});
 }
+function ydVerify(cfg,attempt){
+ attempt=attempt||0;
+ return ydDownloadRemote(cfg).then(function(text){
+  var mv=null;
+  try{var o=JSON.parse(String(text||""));mv=o&&o.mv||null;}catch(e){mv=null;}
+  if(mv&&state._mv&&String(mv)===String(state._mv))return null;
+  if(attempt<1){
+   return ydDeletePath(cfg).then(function(){return ydDelay(1200);}).then(function(){return ydUploadOnce(cfg);}).catch(function(e){
+    if(String(e.message||"")!=="YD409")throw e;
+    var dir=(cfg.path||"").replace(/[^\\/]*$/,"");
+    return ydEnsureDir(dir).then(function(){return ydUploadOnce(cfg);});
+   }).then(function(){return ydPublish(cfg);}).then(function(){return ydVerify(cfg,attempt+1);});
+  }
+  throw new Error("Диск отдаёт устаревшую версию файла (ожидалась метка "+(state._mv||"-")+", получена "+(mv||"нет")+"). Повторите синхронизацию через минуту");
+ });
+}
 function ydSync(silent){
  var cfg=getYdCfg();
  if(!cfg.token){if(!silent)alert("Вставьте OAuth-токен Яндекс Диска в настройках синхронизации в левом меню");return Promise.resolve();}
  if(ydBusy)return Promise.resolve();
  if(!ydGetPass()){setYdStatus("ошибка: задайте пароль шифрования");if(!silent)alert("Задайте пароль шифрования — без него содержимое файла нельзя защитить");return Promise.resolve();}
  ydBusy=true;setYdStatus("синхронизация с Диском…");
- var fixed=false,diag="";
+ var fixed=false,diag="",addedN=0;
  return ydDownloadRemote(cfg).then(function(remote){
   if(remote){
    return ydDecryptState(remote).then(function(obj){
-    if(obj&&obj.objects){mergeState(obj);save();}
+    if(obj&&obj.objects){addedN=mergeState(obj)||0;save();}
     else{fixed=true;var t=String(remote);diag=" ("+t.length+" байт, начало: «"+t.trim().slice(0,40)+"»)";}
     return (fixed?ydDeletePath(cfg).then(function(){return ydDelay(1200);}):Promise.resolve()).then(function(){return ydUploadOnce(cfg);}).catch(function(e){
      if(String(e.message||"")!=="YD409")throw e;
@@ -938,10 +955,13 @@ function ydSync(silent){
    return ydEnsureDir(dir).then(function(){return ydUploadOnce(cfg);});
   });
  }).then(function(){return ydPublish(cfg);}).then(function(){
-  ydBusy=false;
-  if(fixed)setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+" · файл на Диске не удалось распознать"+diag+" — удалён с Диска и перезаписан вашими данными");
-  else setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
-  renderSidebar();renderMain();
+  return ydVerify(cfg,0).then(function(){
+   ydBusy=false;
+   var tail=" · объектов на устройстве: "+state.objects.length+(addedN>0?", принято из Диска: "+addedN:"");
+   if(fixed)setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+" · файл на Диске не удалось распознать"+diag+" — удалён с Диска и перезаписан вашими данными"+tail);
+   else setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+tail);
+   renderSidebar();renderMain();
+  });
  }).catch(function(e){
   ydBusy=false;
   var m=e.message||"ошибка сети";
@@ -976,11 +996,12 @@ function download(name,text,type){
 function normData(d){if(!d.checks)d.checks={};if(!d.remarks)d.remarks=[];if(!d.materials)d.materials={};if(!d.files)d.files=[];return d;}
 function mergeState(imp){
  normData(state);
+ var added=0;
  imp.objects.forEach(function(io){
   var idx=-1;
   for(var i=0;i<state.objects.length;i++){if(state.objects[i].id===io.id){idx=i;break;}}
   var idat=normData(imp.data&&imp.data[io.id]?imp.data[io.id]:{checks:{},remarks:[]});
-  if(idx<0){state.objects.push(io);state.data[io.id]=idat;return;}
+  if(idx<0){state.objects.push(io);state.data[io.id]=idat;added++;return;}
   var lo=state.objects[idx];
   if((io.t||0)>(lo.t||0)){lo.name=io.name;lo.cust=io.cust;lo.contract=io.contract;lo.t=io.t;}
   if(!state.data[io.id])state.data[io.id]={checks:{},remarks:[]};
@@ -1012,6 +1033,7 @@ function mergeState(imp){
    else if((it.tm||0)>(state.custom[sc][found].tm||0))state.custom[sc][found]=it;
   });
  });
+ return added;
 }
 function exportJSON(){
  download("sync-stroikontrol-"+today()+".json",JSON.stringify(state,null,1),"application/json");
