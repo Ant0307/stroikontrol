@@ -832,8 +832,11 @@ function ydEncryptState(st){
  });
 }
 function ydDecryptState(text){
+ var t=String(text||"");
+ if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+ if(!t.trim()||t.trim().charAt(0)!=="{")return Promise.resolve(null);
  var o;
- try{o=JSON.parse(text);}catch(e){return Promise.reject(new Error("Файл на Диске повреждён или не является состоянием"));}
+ try{o=JSON.parse(t);}catch(e){return Promise.resolve(null);}
  if(!o||!o.sk_enc)return Promise.resolve(o);
  var pass=ydGetPass();
  if(!pass)return Promise.reject(new Error("YD_NEEDPASS"));
@@ -905,10 +908,12 @@ function ydSync(silent){
  if(ydBusy)return Promise.resolve();
  if(!ydGetPass()){setYdStatus("ошибка: задайте пароль шифрования");if(!silent)alert("Задайте пароль шифрования — без него содержимое файла нельзя защитить");return Promise.resolve();}
  ydBusy=true;setYdStatus("синхронизация с Диском…");
+ var fixed=false;
  return ydDownloadRemote(cfg).then(function(remote){
   if(remote){
    return ydDecryptState(remote).then(function(obj){
     if(obj&&obj.objects){mergeState(obj);save();}
+    else fixed=true;
     return ydUploadOnce(cfg).catch(function(e){
      if(String(e.message||"")!=="YD409")throw e;
      var dir=(cfg.path||"").replace(/[^\/]*$/,"");
@@ -922,7 +927,9 @@ function ydSync(silent){
    return ydEnsureDir(dir).then(function(){return ydUploadOnce(cfg);});
   });
  }).then(function(){return ydPublish(cfg);}).then(function(){
-  ydBusy=false;setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
+  ydBusy=false;
+  if(fixed)setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString()+" · файл на Диске был пустым или повреждённым — перезаписан вашими данными");
+  else setYdStatus("синхронизировано с Диском в "+new Date().toLocaleTimeString());
   renderSidebar();renderMain();
  }).catch(function(e){
   ydBusy=false;
