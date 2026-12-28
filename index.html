@@ -849,13 +849,23 @@ function ydPublish(cfg){
   return null;
  });
 }
-function ydDownloadHref(pk){
- return ydApi("public/resources/download?public_key="+encodeURIComponent(pk)).then(function(j){
-  if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st+" при получении ссылки скачивания"));
-  return fetch(j.href).then(function(r){
-   if(!r.ok)throw new Error("Не удалось скачать файл с Диска (HTTP "+r.status+")");
-   return r.text();
-  });
+function ydFetchHref(href){
+ return fetch(href).then(function(r){
+  if(!r.ok)throw new Error("Не удалось скачать файл с Диска (HTTP "+r.status+")");
+  return r.text();
+ });
+}
+function ydDownloadHref(pubUrl){
+ return ydApi("public/resources/download?public_key="+encodeURIComponent(pubUrl)).then(function(j){
+  if(j.__st!==200){
+   var pk=String(pubUrl).replace(/^.*\/[di]\//,"").replace(/\/$/,"");
+   if(pk&&pk!==pubUrl)return ydApi("public/resources/download?public_key="+encodeURIComponent(pk)).then(function(j2){
+    if(j2.__st!==200)throw new Error(j2.message||("HTTP "+j2.__st+" при получении ссылки скачивания"));
+    return ydFetchHref(j2.href);
+   });
+   throw new Error(j.message||("HTTP "+j.__st+" при получении ссылки скачивания"));
+  }
+  return ydFetchHref(j.href);
  });
 }
 function ydGetPublicKey(cfg){
@@ -863,7 +873,7 @@ function ydGetPublicKey(cfg){
   if(j.__st===404)return null;
   if(j.__st!==200)throw new Error(j.message||("HTTP "+j.__st));
   if(!j.public_url)return "YD_NOTPUB";
-  return String(j.public_url).replace(/^.*\/[di]\//,"").replace(/\/$/,"");
+  return String(j.public_url);
  });
 }
 function ydDownloadRemote(cfg){
@@ -919,6 +929,7 @@ function ydSync(silent){
   var m=e.message||"ошибка сети";
   if(String(m).indexOf("Failed to fetch")>=0)m="ошибка сети (нет интернета или запрос заблокирован)";
   if(m==="YD_NEEDPASS")m="файл на Диске зашифрован — введите пароль шифрования";
+  if(String(m).indexOf("запрошенный ресурс")>=0)m="файл не найден на Диске — проверьте путь и попробуйте ещё раз (или удалите старый файл в папке «Приложения» на Диске и синхронизируйте заново)";
   if(m==="YD_NOPASS")m="задайте пароль шифрования";
   setYdStatus("ошибка: "+m);
   if(!silent)alert("Синхронизация с Диском не удалась: "+m);
