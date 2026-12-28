@@ -727,7 +727,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.9 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.9.1 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -736,6 +736,8 @@ function syncBlockHTML(){
   +'6. Вставьте токен и пароль шифрования выше, нажмите «Проверить токен», затем «Синхронизировать».<br>'
   +'Файл состояния: app:/sk-izhs-sync.json (папка «Приложения» на вашем Диске). При полных правах можно указать любой путь, например disk:/СК-контроль/sk-izhs-sync.json — папку приложение создаст само.<br>'
   +'Файл состояния публикуется на Диске как публичная ссылка (это единственный способ, который браузер умеет скачивать), но содержимое шифруется вашим паролем — без пароля его не прочитать. Пароль должен быть одинаковым на всех устройствах.<br>'
+  +'Каждая синхронизация создаёт новый файл вида sk-izhs-sync-*.json, актуальный — самый свежий по дате; файлы старше суток приложение убирает само.<br>'
+  +'Если статус пишет «файл на Диске ещё не готов» — Диск отдаёт свежезагруженный файл с задержкой; обычно проверки хватает, подождите пару секунд.<br>'
   +'Токен хранится только в этом браузере. Он даёт приложениям доступ к Диску в пределах выбранных прав — не передавайте его никому.</div>';
  h+='</div>';
  h+='</div>';
@@ -887,12 +889,16 @@ function ydListSync(cfg){
   return best?[best]:[];
  });
 }
-function ydDownloadRemote(cfg){
+function ydDownloadRemote(cfg,attempt){
+ attempt=attempt||0;
  return ydListSync(cfg).then(function(list){
   if(!list.length)return null;
   var it=list[0];
   var pub=it.public_url||it.public_key;
-  if(!pub)return ydPublish({token:cfg.token,path:"app:/"+it.name}).then(function(){return ydDownloadRemote(cfg);});
+  if(!pub){
+   if(attempt>=1)throw new Error("файл на Диске не удалось опубликовать (public-ссылка не появилась). Подождите минуту и нажмите Синхронизировать снова");
+   return ydPublish({token:cfg.token,path:"app:/"+it.name}).then(function(){return ydDelay(1500);}).then(function(){return ydDownloadRemote(cfg,attempt+1);});
+  }
   return ydDownloadHref(pub);
  });
 }
@@ -921,13 +927,19 @@ function ydVerify(cfg,attempt){
   var mv=null;
   try{var o=JSON.parse(String(text||""));mv=o&&o.mv||null;}catch(e){mv=null;}
   if(mv&&state._mv&&String(mv)===String(state._mv))return null;
-  if(attempt<1){
+  var s=String(text||"");
+  if(mv===null&&attempt<3){
+   setYdStatus("файл на Диске ещё не готов — проверяю ("+(attempt+1)+"/3)…");
+   return ydDelay(2500).then(function(){return ydVerify(cfg,attempt+1);});
+  }
+  if(mv!==null&&attempt<1){
    return ydUploadOnce(cfg).catch(function(e){
     if(String(e.message||"")!=="YD409")throw e;
     return ydEnsureDir("app:/").then(function(){return ydUploadOnce(cfg);});
    }).then(function(){return ydPublish({token:cfg.token,path:"app:/"+(state._name||"sk-izhs-sync-0.json")});}).then(function(){return ydVerify(cfg,attempt+1);});
   }
-  throw new Error("Диск отдаёт устаревшую версию файла (ожидалась метка "+(state._mv||"-")+", получена "+(mv||"нет")+"). Повторите синхронизацию через минуту");
+  if(mv===null)throw new Error("Не удалось проверить файл на Диске (скачано "+s.length+" байт, начало: «"+s.trim().slice(0,40)+"»). Подождите минуту и нажмите Синхронизировать снова");
+  throw new Error("Диск отдаёт устаревшую версию файла (ожидалась метка "+(state._mv||"-")+", получена "+mv+"). Повторите синхронизацию через минуту");
  });
 }
 function ydCleanup(cfg){
