@@ -727,7 +727,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.6 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.7 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -847,9 +847,11 @@ function ydDecryptState(text){
   });
  }).then(function(pt){return JSON.parse(new TextDecoder().decode(pt));});
 }
-function ydPublish(cfg){
+function ydPublish(cfg,attempt){
+ attempt=attempt||0;
  return fetch("https://cloud-api.yandex.net/v1/disk/resources/publish?path="+encodeURIComponent(cfg.path||"app:/sk-izhs-sync.json"),{method:"PUT",headers:{"Authorization":"OAuth "+(cfg.token||"")}}).then(function(r){
-  if(r.status<200||r.status>=300)throw new Error("Не удалось опубликовать файл на Диске (HTTP "+r.status+")");
+  if(r.status===404&&attempt<2)return ydDelay(1500).then(function(){return ydPublish(cfg,attempt+1);});
+  if(r.status<200||r.status>=300)throw new Error("Не удалось опубликовать файл на Диске (HTTP "+r.status+"). Файл мог ещё не появиться на Диске — подождите минуту и нажмите «Синхронизировать» снова");
   return null;
  });
 }
