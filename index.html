@@ -728,7 +728,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="yd_status" style="margin-top:4px">'+esc(ydLast||(yd.token?(yd.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleYdHelp();return false">Как получить токен</a>';
  h+='<div id="yd_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.10.1 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
+  +'<b>Версия сборки: 10.10.2 (28.12.2026).</b> Если вы только что обновили файлы на сайте — обновите страницу ещё раз: браузер мог показать закешированную копию.<br>'
   +'1. На компьютере откройте oauth.yandex.ru/client/new, войдите в свой Яндекс-аккаунт.<br>'
   +'2. Название — любое (например «СК ИЖС»). Выберите «Веб-сервисы», Redirect URL — любой, например https://localhost.<br>'
   +'3. В доступах отметьте «Яндекс Диск REST API»: безопаснее право «Доступ к папке приложения»; если хотите сами выбирать папку на Диске — «Чтение всего Диска» и «Запись в любом месте на Диске».<br>'
@@ -752,7 +752,7 @@ function syncBlockHTML(){
  h+='<div class="mut" id="gh_status" style="margin-top:4px">'+esc(ghLast||(gh.token?(gh.auto?"автосинхронизация включена":"токен есть, авто выключено"):"не настроено"))+'</div>';
  h+='<a href="#" onclick="toggleGhHelp();return false">Как получить токен</a>';
  h+='<div id="gh_help" class="mut" style="display:none;margin-top:6px;font-size:12px;line-height:1.5">'
-  +'<b>Версия сборки: 10.10.1 (28.12.2026).</b> Синхронизация идёт напрямую с GitHub API — без публикации, кешей и задержек Диска.<br>'
+  +'<b>Версия сборки: 10.10.2 (28.12.2026).</b> Синхронизация идёт напрямую с GitHub API — без публикации, кешей и задержек Диска.<br>'
   +'1. На компьютере откройте github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → «Generate new token».<br>'
   +'2. Название — любое; срок действия — сколько нужно. Repository access — «Only select repositories» → выберите репозиторий сайта (ant0307/stroikontrol).<br>'
   +'3. Permissions → Repository permissions → Contents → «Read and write». Создайте токен и скопируйте его.<br>'
@@ -1081,24 +1081,42 @@ function ghDownload(){
   return ghFromB64(j.content);
  });
 }
+function ghDownloadAndMerge(j){
+ try{
+  var remote=ghFromB64(j.content);
+  return ydDecryptState(remote).then(function(obj){if(obj&&obj.objects)mergeState(obj);}).catch(function(){return null;});
+ }catch(e){return Promise.resolve(null);}
+}
+function ghRetryAfterConflict(attempt,round){
+ round=round||0;
+ return ghApi("GET",ghContentsUrl()).then(function(j){
+  if(j.__st===200){
+   state._ghsha=j.sha;
+   return ghDownloadAndMerge(j).then(function(){save();return ghUpload(attempt+1);});
+  }
+  if(j.__st===404){
+   if(round<3)return ydDelay(2000).then(function(){return ghRetryAfterConflict(attempt,round+1);});
+   state._ghsha=null;
+   return ghUpload(attempt+1);
+  }
+  throw new Error(j.message?("GitHub: "+j.message):("HTTP "+j.__st));
+ });
+}
 function ghUpload(attempt){
  attempt=attempt||0;
- return ghApi("GET",ghContentsUrl()).then(function(j){
-  var sha=(j.__st===200&&j.sha)?j.sha:null;
-  return ydEncryptState(state).then(function(text){
-   try{state._mv=JSON.parse(text).mv;}catch(e){state._mv=null;}
-   state._size=text.length;
-   var body={message:"СК ИЖС: обновление состояния",content:ghToB64(new TextEncoder().encode(text))};
-   if(sha)body.sha=sha;
-   return ghApi("PUT",ghContentsUrl(),body).then(function(j2){
-    if((j2.__st===409||j2.__st===422)&&attempt<2){
-     return ghDownload().then(function(remote){
-      return ydDecryptState(remote).then(function(obj){if(obj&&obj.objects)mergeState(obj);}).catch(function(){return null;});
-     }).then(function(){save();return ghUpload(attempt+1);});
-    }
-    if(j2.__st>=400)throw new Error(j2.message?("GitHub: "+j2.message):("HTTP "+j2.__st+" при выгрузке в GitHub"));
+ return ydEncryptState(state).then(function(text){
+  try{state._mv=JSON.parse(text).mv;}catch(e){state._mv=null;}
+  state._size=text.length;
+  var body={message:"СК ИЖС: обновление состояния",content:ghToB64(new TextEncoder().encode(text))};
+  if(state._ghsha)body.sha=state._ghsha;
+  return ghApi("PUT",ghContentsUrl(),body).then(function(j2){
+   if(j2.__st===200||j2.__st===201){
+    try{if(j2.content&&j2.content.sha)state._ghsha=j2.content.sha;}catch(e){}
     return null;
-   });
+   }
+   if((j2.__st===409||j2.__st===422)&&attempt<2)return ghRetryAfterConflict(attempt,0);
+   if(j2.__st===409||j2.__st===422)throw new Error("GitHub: не удалось согласовать версию файла — повторите синхронизацию через минуту");
+   throw new Error(j2.message?("GitHub: "+j2.message):("HTTP "+j2.__st+" при выгрузке в GitHub"));
   });
  });
 }
